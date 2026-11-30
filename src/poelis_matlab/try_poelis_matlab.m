@@ -8,13 +8,13 @@
 
 %% Setup: Initialize the Poelis Client
 
-% Initialize the client with your API key
+% Initialize the client with your SDK key (Settings → SDK Keys in Poelis)
 
 % TODO: If not already set, replace with your actual venv path
 % pyenv('Version', '/path/to/venv/bin/python');
 
-% TODO: Replace with your actual API key
-api_key = 'your-api-key';
+% TODO: Replace with your SDK key. A REST API key does not work here.
+api_key = 'your-sdk-key';
 
 poelis = poelis_sdk.PoelisClient(api_key);
 fprintf('✓ Poelis client initialized\n\n');

@@ -75,7 +75,7 @@ You should see:
 
 ### 5. Start Using the SDK
 
-Open `try_poelis_matlab.m`, replace the API key and demo paths with your real ones, and run it.
+Open `try_poelis_matlab.m`, replace the SDK key (from Settings → SDK Keys in Poelis) and demo paths with your real ones, and run it.
 
 ## Updating an Existing MATLAB Setup
 

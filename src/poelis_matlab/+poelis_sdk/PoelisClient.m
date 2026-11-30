@@ -28,7 +28,7 @@ classdef PoelisClient < handle
             % PoelisClient - Constructor
             %
             % Args:
-            %   api_key (string, required): API key for Poelis API authentication
+            %   api_key (string, required): SDK key from Settings → SDK Keys in Poelis
             %   base_url (string, optional): Base URL of the Poelis API. 
             %       Default: 'https://api.poelis.com'
             %   timeout_seconds (double, optional): Network timeout in seconds.
@@ -59,7 +59,7 @@ classdef PoelisClient < handle
                 obj.pm = poelis_sdk.PoelisMatlab(api_key, base_url, timeout_seconds);
             catch ME
                 error('poelis:InitializationFailed', ...
-                    'Failed to initialize PoelisMatlab. Check your API key and network connection.\nOriginal error: %s', ...
+                    'Failed to initialize PoelisMatlab. Check your SDK key and network connection.\nOriginal error: %s', ...
                     ME.message);
             end
         end

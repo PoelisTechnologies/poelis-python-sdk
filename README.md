@@ -31,8 +31,10 @@ pip install -U poelis-sdk
 
 ## Quick Start
 
-1. Go to **Organization Settings → API Keys**
-2. Click **\"Create API key\"**
+The SDK and the MATLAB toolbox use an **SDK key**. A REST API key does not work here: it is only for the public REST API.
+
+1. In Poelis, go to **Settings → SDK Keys**
+2. Click **Create SDK Key**
 3. Copy the key (shown only once) and store it securely, for example as an environment variable:
 
 ```python
@@ -40,7 +42,7 @@ from poelis_sdk import PoelisClient
 
 # Create client
 poelis_client = PoelisClient(
-    api_key="poelis_live_A1B2C3...",    # Get from Organization Settings → API Keys
+    api_key="poelis_sdk_A1B2C3...",    # SDK key from Settings → SDK Keys
 )
 ```
 
