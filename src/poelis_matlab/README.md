@@ -63,7 +63,7 @@ The version should match the latest PyPI release you expect, and the file path s
 
 ## Run the Example Script
 
-Open `try_poelis_matlab.m`, set your real API key, replace the demo paths with real Poelis paths, and run the script.
+Open `try_poelis_matlab.m`, set your SDK key (from Settings → SDK Keys in Poelis), replace the demo paths with real Poelis paths, and run the script.
 
 The toolbox supports:
 

@@ -34,7 +34,7 @@ class ClientConfig(BaseModel):
     
     Attributes:
         base_url: Base URL of the Poelis API.
-        api_key: API key used for authentication.
+        api_key: SDK key used for authentication.
         timeout_seconds: Request timeout in seconds.
     """
 
@@ -64,7 +64,8 @@ class PoelisClient:
         """Initialize the client with API endpoint and credentials.
 
         Args:
-            api_key: API key for API authentication.
+            api_key: SDK key from Settings → SDK Keys in Poelis. A REST API
+                key is not accepted.
             base_url: Base URL of the Poelis API. Defaults to production.
             timeout_seconds: Network timeout in seconds.
             org_id: Deprecated, ignored parameter kept for backwards compatibility.
