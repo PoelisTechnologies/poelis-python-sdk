@@ -21,6 +21,7 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def _append_item_children(parent: "_Node", item_rows: list, *, version_number: Optional[int]) -> None:
+    parent._children_cache.clear()
     keys, parent._ambiguous_children = _assign_keys(item_rows)
     for nm, item_row in zip(keys, item_rows):
         display = item_row.get("readableId") or item_row.get("name") or str(item_row["id"])
