@@ -5,6 +5,8 @@ import re
 import sys
 import time
 from contextlib import contextmanager
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any, Dict, Iterator, Mapping, Optional
 
 import httpx
@@ -31,7 +33,14 @@ USER_AGENT = (
     f"(python/{sys.version_info.major}.{sys.version_info.minor}; httpx/{httpx.__version__})"
 )
 
-_OPERATION_NAME = re.compile(r"\s*(?:query|mutation)\s+(\w+)")
+_OPERATION = re.compile(r"\s*(query|mutation)\s+(\w+)")
+
+_MAX_ATTEMPTS = 3
+# The server's rate-limit window is 60 s; two capped waits still cover it.
+_MAX_RETRY_AFTER_SECONDS = 30.0
+_RETRY_STATUSES = frozenset({502, 503, 504})
+# Failures where the connection broke. A read timeout is not one: the server may still be working.
+_RETRY_ERRORS = (httpx.NetworkError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
 
 
 class Transport:
@@ -70,10 +79,10 @@ class Transport:
         return headers
 
     def get(self, path: str, params: Optional[Mapping[str, Any]] = None) -> httpx.Response:
-        return self._request("GET", path, params=params)
+        return self._request("GET", path, params=params, idempotent=True)
 
     def post_json(self, path: str, payload: Any, *, retry: bool = True) -> httpx.Response:
-        """POST a JSON body. ``retry`` is off for calls that must not be repeated."""
+        """POST a JSON body. Only a 429 is retried; ``retry=False`` sends it once."""
 
         return self._request("POST", path, json=payload, retry=retry)
 
@@ -112,16 +121,19 @@ class Transport:
     def graphql(self, query: str, variables: Optional[Mapping[str, Any]] = None) -> httpx.Response:
         """Post a GraphQL operation to /v1/graphql.
 
+        A query is retried after a gateway error or a broken connection; a mutation is not.
+
         Args:
             query: GraphQL document string.
             variables: Optional mapping of variables.
         """
 
         payload: Dict[str, Any] = {"query": query, "variables": dict(variables or {})}
-        named = _OPERATION_NAME.match(query)
-        if named:
-            payload["operationName"] = named.group(1)
-        return self._request("POST", "/v1/graphql", json=payload)
+        operation = _OPERATION.match(query)
+        if operation:
+            payload["operationName"] = operation.group(2)
+        is_query = operation is not None and operation.group(1) == "query"
+        return self._request("POST", "/v1/graphql", json=payload, idempotent=is_query)
 
     def _request(
         self,
@@ -131,32 +143,39 @@ class Transport:
         params: Optional[Mapping[str, Any]] = None,
         json: Any = None,
         retry: bool = True,
+        idempotent: bool = False,
     ) -> httpx.Response:
-        max_attempts = 3 if retry else 1
-        last_exc: Optional[Exception] = None
-        for attempt in range(1, max_attempts + 1):
+        """Send a request, retrying when that is safe.
+
+        A 429 is retried for any request: the server rejected it before doing any work.
+        502, 503, 504 and broken connections are retried only for ``idempotent`` requests.
+        """
+
+        attempts = _MAX_ATTEMPTS if retry else 1
+        attempt = 0
+        while True:
+            attempt += 1
+            can_retry = attempt < attempts
             try:
                 response = self._client.request(
                     method, path, headers=self._headers(), params=params, json=json
                 )
-                if response.status_code == 429 and attempt < max_attempts:
-                    retry_after = _retry_after_seconds(response)
-                    time.sleep(retry_after if retry_after is not None else _backoff_sleep(attempt))
-                    continue
-                if (
-                    500 <= response.status_code < 600
-                    and method in {"GET", "HEAD"}
-                    and attempt < max_attempts
-                ):
-                    time.sleep(_backoff_sleep(attempt))
-                    continue
-                return _raise_mapped(response)
             except httpx.RequestError as exc:
-                last_exc = exc
-                if method not in {"GET", "HEAD"} or attempt == max_attempts:
+                if not (can_retry and idempotent and isinstance(exc, _RETRY_ERRORS)):
                     raise _network_error(exc) from exc
-        assert last_exc is not None
-        raise _network_error(last_exc) from last_exc
+                time.sleep(_backoff_sleep(attempt))
+                continue
+            if can_retry and response.status_code == 429:
+                retry_after = _retry_after_seconds(response)
+                if retry_after is None:
+                    time.sleep(_backoff_sleep(attempt))
+                else:
+                    time.sleep(min(retry_after, _MAX_RETRY_AFTER_SECONDS))
+                continue
+            if can_retry and idempotent and response.status_code in _RETRY_STATUSES:
+                time.sleep(_backoff_sleep(attempt))
+                continue
+            return _raise_mapped(response)
 
 
 def _network_error(exc: Exception) -> NetworkError:
@@ -197,13 +216,22 @@ def _error_code(response: httpx.Response) -> Optional[str]:
 
 
 def _retry_after_seconds(response: httpx.Response) -> Optional[float]:
+    """Read Retry-After as seconds or as an HTTP date."""
+
     retry_after_header = response.headers.get("Retry-After")
     if not retry_after_header:
         return None
     try:
-        return float(retry_after_header)
-    except Exception:
+        return max(0.0, float(retry_after_header))
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(retry_after_header)
+    except (TypeError, ValueError):
         return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max(0.0, (when - datetime.now(timezone.utc)).total_seconds())
 
 
 def _safe_message(response: httpx.Response) -> str:
