@@ -6,9 +6,14 @@ with minimal configuration and that resource accessors are present.
 
 from __future__ import annotations
 
+import json
+import sys
 from typing import TYPE_CHECKING
 
-from poelis_sdk import PoelisClient
+import httpx
+
+from poelis_sdk import PoelisClient, PoelisMatlab, __version__
+from tests.conftest import client_with_transport
 
 if TYPE_CHECKING:
     from _pytest.monkeypatch import MonkeyPatch
@@ -87,3 +92,26 @@ def test_from_env_default_url(monkeypatch: "MonkeyPatch") -> None:
     c = PoelisClient.from_env()
     assert c.base_url == "https://api.poelis.com/"
 
+
+def test_graphql_request_names_the_sdk_and_the_operation() -> None:
+    """The backend reads the client from User-Agent and the operation from operationName."""
+
+    sent: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        sent.append(request)
+        return httpx.Response(200, json={"data": {"workspaces": []}})
+
+    client = client_with_transport(httpx.MockTransport(handler))
+    client.workspaces.list(limit=1, offset=0)
+
+    python = f"{sys.version_info.major}.{sys.version_info.minor}"
+    assert sent[0].headers["User-Agent"] == (
+        f"poelis-sdk/{__version__} (python/{python}; httpx/{httpx.__version__})"
+    )
+    assert json.loads(sent[0].content)["operationName"] == "SdkListWorkspaces"
+
+    matlab = PoelisMatlab(api_key="k", base_url="http://example.com")
+    matlab.client._transport._client = client._transport._client
+    matlab.client.workspaces.list(limit=1, offset=0)
+    assert sent[1].headers["User-Agent"].endswith(") matlab")
