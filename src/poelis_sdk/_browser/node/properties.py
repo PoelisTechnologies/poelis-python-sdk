@@ -195,11 +195,9 @@ def get_property_from_item_tree(
     *,
     search_descendants: bool = True,
 ) -> "_PropWrapper":
-    """Search for a property starting from an item node, depth first.
+    """Search for a property starting from an item node.
 
-    When ``search_descendants`` is False, only the given item is searched. Items and
-    their properties are read through the node caches, so a repeated search within the
-    cache TTL sends no requests.
+    When ``search_descendants`` is False, only the given item is queried (no subtree walk).
     """
     anc = node
     while anc is not None and anc._level != "product":
