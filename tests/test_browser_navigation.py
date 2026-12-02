@@ -600,8 +600,6 @@ class _CountingTransport(_DraftParentIdTransport):
 
 
 def test_a_repeated_path_within_the_cache_ttl_sends_no_requests() -> None:
-    """The product keeps its version node, and a leaf's empty child list counts as loaded."""
-
     t = _CountingTransport()
     b = _client_with_graphql_mock(t).browser
 

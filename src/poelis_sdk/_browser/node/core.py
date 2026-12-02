@@ -136,10 +136,6 @@ class _Node:
         return get_version(self, version_name)
 
     def _version_node(self, version_number: Optional[int]) -> "_Node":
-        """Return this product's node for a version, or for the draft when None.
-
-        The node is kept, so its children and their properties stay cached between accesses.
-        """
         node = self._version_nodes.get(version_number)
         if node is None:
             if version_number is None:
