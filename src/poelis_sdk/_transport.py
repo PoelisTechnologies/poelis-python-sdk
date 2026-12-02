@@ -36,10 +36,9 @@ USER_AGENT = (
 _OPERATION = re.compile(r"\s*(query|mutation)\s+(\w+)")
 
 _MAX_ATTEMPTS = 3
-# The server's rate-limit window is 60 s; two capped waits still cover it.
 _MAX_RETRY_AFTER_SECONDS = 30.0
 _RETRY_STATUSES = frozenset({502, 503, 504})
-# Failures where the connection broke. A read timeout is not one: the server may still be working.
+# Not ReadTimeout: the server may still be working.
 _RETRY_ERRORS = (httpx.NetworkError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
 
 
@@ -82,7 +81,7 @@ class Transport:
         return self._request("GET", path, params=params, idempotent=True)
 
     def post_json(self, path: str, payload: Any, *, retry: bool = True) -> httpx.Response:
-        """POST a JSON body. Only a 429 is retried; ``retry=False`` sends it once."""
+        """POST a JSON body. ``retry`` is off for calls that must not be repeated."""
 
         return self._request("POST", path, json=payload, retry=retry)
 
@@ -121,8 +120,6 @@ class Transport:
     def graphql(self, query: str, variables: Optional[Mapping[str, Any]] = None) -> httpx.Response:
         """Post a GraphQL operation to /v1/graphql.
 
-        A query is retried after a gateway error or a broken connection; a mutation is not.
-
         Args:
             query: GraphQL document string.
             variables: Optional mapping of variables.
@@ -145,12 +142,6 @@ class Transport:
         retry: bool = True,
         idempotent: bool = False,
     ) -> httpx.Response:
-        """Send a request, retrying when that is safe.
-
-        A 429 is retried for any request: the server rejected it before doing any work.
-        502, 503, 504 and broken connections are retried only for ``idempotent`` requests.
-        """
-
         attempts = _MAX_ATTEMPTS if retry else 1
         attempt = 0
         while True:
@@ -216,8 +207,6 @@ def _error_code(response: httpx.Response) -> Optional[str]:
 
 
 def _retry_after_seconds(response: httpx.Response) -> Optional[float]:
-    """Read Retry-After as seconds or as an HTTP date."""
-
     retry_after_header = response.headers.get("Retry-After")
     if not retry_after_header:
         return None
@@ -227,7 +216,7 @@ def _retry_after_seconds(response: httpx.Response) -> Optional[float]:
         pass
     try:
         when = parsedate_to_datetime(retry_after_header)
-    except (TypeError, ValueError):
+    except ValueError:
         return None
     if when.tzinfo is None:
         when = when.replace(tzinfo=timezone.utc)
