@@ -36,9 +36,7 @@ def list_product_versions(node: "_Node") -> "_NodeList":
     items = []
     names: List[str] = []
 
-    draft_node = node.__class__(node._client, "version", node, None, "draft")
-    draft_node._cache_ttl = node._cache_ttl
-    items.append(draft_node)
+    items.append(node._version_node(None))
     names.append("draft")
 
     try:
@@ -46,11 +44,8 @@ def list_product_versions(node: "_Node") -> "_NodeList":
             version_number = getattr(v, "version_number", None)
             if version_number is None:
                 continue
-            name = f"v{version_number}"
-            ver_node = node.__class__(node._client, "version", node, str(version_number), name)
-            ver_node._cache_ttl = node._cache_ttl
-            items.append(ver_node)
-            names.append(name)
+            items.append(node._version_node(version_number))
+            names.append(f"v{version_number}")
     except Exception:
         pass
 
@@ -72,18 +67,14 @@ def get_version(node: "_Node", version_name: str) -> "_Node":
             if title and title.strip().lower() == search_term:
                 version_number = getattr(v, "version_number", None)
                 if version_number is not None:
-                    out = node.__class__(node._client, "version", node, str(version_number), f"v{version_number}")
-                    out._cache_ttl = node._cache_ttl
-                    return out
+                    return node._version_node(version_number)
 
         for v in versions:
             title = getattr(v, "title", None)
             if title and search_term in title.strip().lower():
                 version_number = getattr(v, "version_number", None)
                 if version_number is not None:
-                    out = node.__class__(node._client, "version", node, str(version_number), f"v{version_number}")
-                    out._cache_ttl = node._cache_ttl
-                    return out
+                    return node._version_node(version_number)
 
         if search_term.startswith("v"):
             try:
@@ -91,9 +82,7 @@ def get_version(node: "_Node", version_name: str) -> "_Node":
                 for v in versions:
                     version_number = getattr(v, "version_number", None)
                     if version_number == version_num:
-                        out = node.__class__(node._client, "version", node, str(version_number), f"v{version_number}")
-                        out._cache_ttl = node._cache_ttl
-                        return out
+                        return node._version_node(version_number)
             except ValueError:
                 pass
         else:
@@ -102,9 +91,7 @@ def get_version(node: "_Node", version_name: str) -> "_Node":
                 for v in versions:
                     version_number = getattr(v, "version_number", None)
                     if version_number == version_num:
-                        out = node.__class__(node._client, "version", node, str(version_number), f"v{version_number}")
-                        out._cache_ttl = node._cache_ttl
-                        return out
+                        return node._version_node(version_number)
             except ValueError:
                 pass
 
