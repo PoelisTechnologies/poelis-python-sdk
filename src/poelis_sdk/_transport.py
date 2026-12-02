@@ -113,7 +113,7 @@ class Transport:
         """Post a GraphQL operation to /v1/graphql.
 
         Args:
-            query: GraphQL document string. Its operation name is sent as ``operationName``.
+            query: GraphQL document string.
             variables: Optional mapping of variables.
         """
 
