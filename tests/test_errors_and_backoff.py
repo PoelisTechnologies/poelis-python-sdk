@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
+from email.utils import format_datetime
 from typing import TYPE_CHECKING
 
 import httpx
@@ -81,7 +83,7 @@ def test_429_retries_then_raises(monkeypatch: "MonkeyPatch") -> None:
     assert t.calls == 3
 
 
-def test_5xx_does_not_retry_for_graphql_post() -> None:
+def test_500_is_not_retried() -> None:
     t = _SeqTransport([
         httpx.Response(500, json={"message": "oops"}),
         httpx.Response(200, json={"data": {"products": []}}),
@@ -90,4 +92,55 @@ def test_5xx_does_not_retry_for_graphql_post() -> None:
     with pytest.raises(ServerError):
         c.search.products(q="x", workspace_id="ws1")
     assert t.calls == 1
+
+
+def test_query_is_retried_after_gateway_error_and_broken_connection(
+    monkeypatch: "MonkeyPatch",
+) -> None:
+    monkeypatch.setattr("poelis_sdk._transport.time.sleep", lambda _seconds: None)
+    outcomes: list[httpx.Response | Exception] = [
+        httpx.Response(503),
+        httpx.ConnectError("connection refused"),
+        httpx.Response(200, json={"data": {"products": [{"id": "p1"}]}}),
+    ]
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    c = _make_client_with_transport(httpx.MockTransport(handler))
+    assert c.search.products(q="x", workspace_id="ws1")["hits"] == [{"id": "p1"}]
+    assert outcomes == []
+
+
+def test_mutation_is_retried_after_429_only(monkeypatch: "MonkeyPatch") -> None:
+    monkeypatch.setattr("poelis_sdk._transport.time.sleep", lambda _seconds: None)
+    updated = {"data": {"updateNumericProperty": {"id": "prop1"}}}
+    t = _SeqTransport([httpx.Response(429), httpx.Response(200, json=updated)])
+    c = _make_client_with_transport(t)
+    assert c.properties.update_numeric_property(id="prop1", value="1") == {"id": "prop1"}
+    assert t.calls == 2
+
+    t = _SeqTransport([httpx.Response(502), httpx.Response(200, json=updated)])
+    c = _make_client_with_transport(t)
+    with pytest.raises(ServerError):
+        c.properties.update_numeric_property(id="prop1", value="1")
+    assert t.calls == 1
+
+
+def test_retry_after_wait_is_capped_and_read_from_http_date(monkeypatch: "MonkeyPatch") -> None:
+    slept: list[float] = []
+    monkeypatch.setattr("poelis_sdk._transport.time.sleep", slept.append)
+    in_ten_seconds = format_datetime(datetime.now(timezone.utc) + timedelta(seconds=10), usegmt=True)
+    t = _SeqTransport([
+        httpx.Response(429, headers={"Retry-After": "3600"}),
+        httpx.Response(429, headers={"Retry-After": in_ten_seconds}),
+        httpx.Response(200, json={"data": {"products": []}}),
+    ])
+    c = _make_client_with_transport(t)
+    c.search.products(q="x", workspace_id="ws1")
+    assert slept[0] == 30.0
+    assert 8.0 < slept[1] <= 10.0
 
