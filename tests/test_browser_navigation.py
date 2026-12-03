@@ -622,6 +622,42 @@ def test_a_repeated_path_reloads_after_the_cache_ttl(monkeypatch: pytest.MonkeyP
     assert t.sent == 2 * first
 
 
+def test_a_repeated_get_property_within_the_cache_ttl_sends_no_requests() -> None:
+    t = _CountingTransport()
+    system = _client_with_graphql_mock(t).browser.og3.og003_technical_data.system
+
+    assert system.get_property("mass").value == 12.5
+    first = t.sent
+    assert system.get_property("mass").value == 12.5
+    assert t.sent == first
+
+
+class _PayloadRemovedTransport(_DraftParentIdTransport):
+    removed = False
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:  # type: ignore[override]
+        filt = json.loads(request.content.decode("utf-8")).get("variables", {}).get("filter") or {}
+        if self.removed and filt.get("parentItemId") == "snap-system":
+            return httpx.Response(200, json={"data": {"sdkItems": []}})
+        return super().handle_request(request)
+
+
+def test_a_child_removed_on_the_server_is_gone_after_the_cache_ttl(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    t = _PayloadRemovedTransport()
+    system = _client_with_graphql_mock(t).browser.og3.og003_technical_data.system
+    assert system.list_items().names == ["payload"]
+
+    t.removed = True
+    now[0] += 31
+    assert system.list_items().names == []
+    with pytest.raises(RuntimeError, match="not found in item tree"):
+        system.get_property("mass")
+
+
 def test_versioned_path_lists_properties() -> None:
     """Versioned navigation lists properties when parentId is the parent row id."""
 

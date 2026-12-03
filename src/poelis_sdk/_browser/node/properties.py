@@ -6,17 +6,10 @@ import time
 from typing import TYPE_CHECKING, Any, Dict, List, Optional
 
 from poelis_sdk._api_errors import raise_for_errors
-from poelis_sdk._item_filter import item_draft_id as row_draft_id
-from poelis_sdk._item_filter import parent_item_filter_id
-from poelis_sdk.exceptions import AmbiguousKeyError, HTTPError, NetworkError, PropertyLookupError
+from poelis_sdk.exceptions import HTTPError, NetworkError, PropertyLookupError
 
 from ..props import _PropWrapper
 from ..utils import _ambiguous_key_error, _assign_keys, _is_visible_version_property
-from .item_queries import (
-    _direct_child_rows,
-    _list_draft_items,
-    _list_versioned_items,
-)
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..nodes import _Node
@@ -207,203 +200,71 @@ def get_property_from_item_tree(
     When ``search_descendants`` is False, only the given item is queried (no subtree walk).
     """
     anc = node
-    pid: Optional[str] = None
-    version_number: Optional[int] = None
-
-    while anc is not None:
-        if anc._level == "product":
-            pid = anc._id
-        elif anc._level == "version":
-            if anc._id is not None:
-                try:
-                    version_number = int(anc._id)
-                except (TypeError, ValueError):
-                    version_number = None
-            else:
-                version_number = None
-        elif anc._level == "item":
-            item_version = getattr(anc, "_version_number", None)
-            if item_version is not None:
-                version_number = item_version
+    while anc is not None and anc._level != "product":
         anc = anc._parent  # type: ignore[assignment]
-
-    if not pid:
+    if anc is None or not anc._id:
         raise RuntimeError("Cannot determine product ID for item node")
 
-    draft = getattr(node, "_draft_item_id", None)
     try:
-        return search_property_in_item_and_children(
-            node,
-            node._id,
-            readable_id,
-            pid,
-            version_number,
-            search_descendants=search_descendants,
-            item_draft_id=str(draft) if draft is not None else None,
-        )
+        wrapper = _search_item(node, readable_id, search_descendants, visited=set(), depth=0)
     except _PropertyKeyNotFound as exc:
         raise RuntimeError(str(exc)) from None
 
+    if node._client is not None:
+        try:
+            change_tracker = getattr(node._client, "_change_tracker", None)
+            if change_tracker is not None and change_tracker.is_enabled():
+                property_path = node._build_path(readable_id)
+                if property_path:
+                    prop_name = (
+                        getattr(wrapper, "_raw", {}).get("readableId")
+                        or getattr(wrapper, "_raw", {}).get("name")
+                        or readable_id
+                    )
+                    prop_id = getattr(wrapper, "_raw", {}).get("id")
+                    change_tracker.record_accessed_property(property_path, prop_name, prop_id)
+        except Exception:
+            pass
+    return wrapper
 
-def search_property_in_item_and_children(
-    node: "_Node",
-    item_id: Optional[str],
+
+def _search_item(
+    item: "_Node",
     readable_id: str,
-    product_id: str,
-    version_number: Optional[int],
-    *,
-    search_descendants: bool = True,
-    item_draft_id: str | None = None,
-    visited: Optional[set[str]] = None,
-    depth: int = 0,
-    max_depth: int = 500,
-) -> "_PropWrapper":
-    """Recursively search for a property in an item and optionally its descendants."""
-    if not item_id:
-        raise _PropertyKeyNotFound(f"Property with key '{readable_id}' not found")
-
-    if visited is None:
-        visited = set()
-    if item_id in visited:
-        raise _PropertyKeyNotFound(
-            f"Property with key '{readable_id}' not found in item tree"
-        )
-    if depth > max_depth:
-        raise _PropertyKeyNotFound(
-            f"Property with key '{readable_id}' not found in item tree"
-        )
-    visited.add(item_id)
-    try:
-        return _fetch_property_from_item_and_children_impl(
-            node,
-            item_id,
-            readable_id,
-            product_id,
-            version_number,
-            search_descendants=search_descendants,
-            item_draft_id=item_draft_id,
-            visited=visited,
-            depth=depth,
-            max_depth=max_depth,
-        )
-    finally:
-        visited.discard(item_id)
-
-
-def _fetch_property_from_item(
-    node: "_Node",
-    item_id: str,
-    readable_id: str,
-    product_id: str,
-    version_number: Optional[int],
-) -> "_PropWrapper":
-    """Load one property from a single item without descending into children."""
-    use_sdk = _sdk_properties_enabled(node)
-    props = _query_item_properties(
-        node,
-        item_id=item_id,
-        product_id=product_id,
-        version_number=version_number,
-        use_sdk=use_sdk,
-    )
-    props = _filter_visible_version_properties(props, version_number)
-    matches = [prop for prop in props if prop.get("readableId") == readable_id]
-    if len(matches) > 1:
-        raise _ambiguous_key_error("properties", readable_id, matches, version_number)
-    if matches:
-        return _PropWrapper(matches[0], client=node._client)
-    raise _PropertyKeyNotFound(f"Property with key '{readable_id}' not found")
-
-
-def _fetch_property_from_item_and_children_impl(
-    node: "_Node",
-    item_id: Optional[str],
-    readable_id: str,
-    product_id: str,
-    version_number: Optional[int],
-    *,
     search_descendants: bool,
-    item_draft_id: str | None,
+    *,
     visited: set[str],
     depth: int,
-    max_depth: int,
+    max_depth: int = 500,
 ) -> "_PropWrapper":
-    if not item_id:
-        raise _PropertyKeyNotFound(f"Property with key '{readable_id}' not found")
+    if not item._id or item._id in visited or depth > max_depth:
+        raise _PropertyKeyNotFound(f"Property with key '{readable_id}' not found in item tree")
+    visited.add(item._id)
 
     try:
-        wrapper = _fetch_property_from_item(
-            node, str(item_id), readable_id, product_id, version_number
-        )
-        if node._client is not None:
-            try:
-                change_tracker = getattr(node._client, "_change_tracker", None)
-                if change_tracker is not None and change_tracker.is_enabled():
-                    property_path = node._build_path(readable_id)
-                    if property_path:
-                        prop_name = (
-                            getattr(wrapper, "_raw", {}).get("readableId")
-                            or getattr(wrapper, "_raw", {}).get("name")
-                            or readable_id
-                        )
-                        prop_id = getattr(wrapper, "_raw", {}).get("id")
-                        change_tracker.record_accessed_property(property_path, prop_name, prop_id)
-            except Exception:
-                pass
-        return wrapper
-    except _PropertyKeyNotFound:
-        pass
-    except (HTTPError, NetworkError, AmbiguousKeyError):
+        props = item._properties()
+    except (HTTPError, NetworkError):
         # API and network errors keep their own type (NotFoundError,
         # UnauthorizedError, ServerError, ...) so callers may catch them by type.
         raise
     except Exception as exc:
         raise PropertyLookupError(
-            f"Could not read the properties of item '{item_id}' while looking up '{readable_id}': {exc}"
+            f"Could not read the properties of item '{item._id}' while looking up '{readable_id}': {exc}"
         ) from exc
 
-    if not search_descendants:
-        raise _PropertyKeyNotFound(f"Property with key '{readable_id}' not found in item tree")
+    matches = [prop for prop in props if prop.get("readableId") == readable_id]
+    if len(matches) > 1:
+        raise _ambiguous_key_error("properties", readable_id, matches, item._version_number)
+    if matches:
+        return _PropWrapper(matches[0], client=item._client)
 
-    filter_id = (
-        str(item_id)
-        if version_number is not None
-        else parent_item_filter_id(node_id=str(item_id), draft_item_id=item_draft_id)
-    )
-    if version_number is not None:
-        rows = _list_versioned_items(
-            node,
-            product_id=product_id,
-            version_number=version_number,
-            parent_item_id=filter_id,
-        )
-    else:
-        rows = _list_draft_items(
-            node,
-            product_id=product_id,
-            parent_item_id=filter_id,
-        )
-    child_items = _direct_child_rows(
-        rows,
-        parent_node_id=str(item_id),
-        parent_draft_id=item_draft_id,
-    )
-
-    for child_item in child_items:
-        child_id = child_item.get("id")
-        if child_id:
+    if search_descendants:
+        if item._is_children_cache_stale():
+            item._load_children()
+        for child in item._children_cache.values():
             try:
-                return search_property_in_item_and_children(
-                    node,
-                    child_id,
-                    readable_id,
-                    product_id,
-                    version_number,
-                    search_descendants=True,
-                    item_draft_id=row_draft_id(child_item),
-                    visited=visited,
-                    depth=depth + 1,
-                    max_depth=max_depth,
+                return _search_item(
+                    child, readable_id, True, visited=visited, depth=depth + 1, max_depth=max_depth
                 )
             except _PropertyKeyNotFound:
                 continue
