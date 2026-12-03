@@ -8,6 +8,7 @@ from ._version import __version__
 from .client import PoelisClient
 from .logging import configure_logging, debug_logging, get_logger, quiet_logging, verbose_logging
 from .matlab_facade import PoelisMatlab
+from .time import format_instant
 
 __all__ = [
     "PoelisClient",
@@ -18,4 +19,5 @@ __all__ = [
     "verbose_logging",
     "debug_logging",
     "get_logger",
+    "format_instant",
 ]
