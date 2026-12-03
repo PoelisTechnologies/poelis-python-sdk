@@ -1,14 +1,6 @@
 # AGENTS.md
 
-## Cursor Cloud specific instructions
+Python client for the Poelis API. No services to start.
 
-### Project overview
-
-Poelis **Python SDK** — a client library for the Poelis REST/GraphQL API. Published to PyPI as `poelis-sdk`.
-
-### Development
-
-- `uv sync` installs all dependencies (including dev group: pytest, ruff).
-- `uv run pytest -q -m "not integration"` runs unit tests (integration tests need a live API + credentials).
-- `uv run ruff check .` for linting.
-- No services to start — this is a pure library.
+`uv run pytest -q -m "not integration"` runs the unit tests. Integration tests need a live API and credentials.
+`uv run ruff check .`
