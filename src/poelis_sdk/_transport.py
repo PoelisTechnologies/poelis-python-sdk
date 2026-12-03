@@ -1,12 +1,15 @@
 from __future__ import annotations
 
 import random
+import re
+import sys
 import time
 from contextlib import contextmanager
 from typing import Any, Dict, Iterator, Mapping, Optional
 
 import httpx
 
+from ._version import __version__
 from .exceptions import (
     ClientError,
     HTTPError,
@@ -23,6 +26,13 @@ Provides a thin wrapper around httpx with sensible defaults for timeouts,
 retries, and authentication headers.
 """
 
+USER_AGENT = (
+    f"poelis-sdk/{__version__} "
+    f"(python/{sys.version_info.major}.{sys.version_info.minor}; httpx/{httpx.__version__})"
+)
+
+_OPERATION_NAME = re.compile(r"\s*(?:query|mutation)\s+(\w+)")
+
 
 class Transport:
     """Synchronous HTTP transport using httpx.Client.
@@ -32,6 +42,8 @@ class Transport:
     dependencies, following the professional defaults defined in the SDK
     planning document.
     """
+
+    user_agent: str = USER_AGENT
 
     def __init__(self, base_url: str, api_key: str, timeout_seconds: float) -> None:
         """Initialize the transport.
@@ -49,6 +61,7 @@ class Transport:
         headers: Dict[str, str] = {
             "Accept": "application/json",
             "Content-Type": "application/json",
+            "User-Agent": self.user_agent,
         }
         # Always send API key as Bearer token; backend derives org/workspace from key.
         headers["Authorization"] = f"Bearer {self._api_key}"
@@ -105,6 +118,9 @@ class Transport:
         """
 
         payload: Dict[str, Any] = {"query": query, "variables": dict(variables or {})}
+        named = _OPERATION_NAME.match(query)
+        if named:
+            payload["operationName"] = named.group(1)
         return self._request("POST", "/v1/graphql", json=payload)
 
     def _request(

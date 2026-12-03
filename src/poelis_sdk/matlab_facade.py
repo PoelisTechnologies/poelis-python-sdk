@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from typing import Any, Optional
 
+from ._transport import USER_AGENT
 from .client import PoelisClient
 from .exceptions import NotFoundError, PropertyLookupError, UnauthorizedError
 from ._browser.node.properties import get_property_from_item_tree
@@ -211,7 +212,8 @@ class PoelisMatlab:
             timeout_seconds=timeout_seconds,
             enable_change_detection=True,
         )
-    
+        self.client._transport.user_agent = f"{USER_AGENT} matlab"
+
     def get_value(self, path: str) -> Any:
         """Get a property value by dot-separated path.
         
