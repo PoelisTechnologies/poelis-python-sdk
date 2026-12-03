@@ -6,6 +6,7 @@ These tests avoid reliance on IPython and focus on programmatic APIs.
 from __future__ import annotations
 
 import json
+import time
 import warnings
 from typing import TYPE_CHECKING, Any, Dict
 
@@ -587,6 +588,38 @@ class _DraftParentIdTransport(httpx.BaseTransport):
                 ]
             return httpx.Response(200, json={"data": {"properties": props, "sdkProperties": props}})
         return httpx.Response(200, json={"data": {}})
+
+
+class _CountingTransport(_DraftParentIdTransport):
+    def __init__(self) -> None:
+        self.sent = 0
+
+    def handle_request(self, request: httpx.Request) -> httpx.Response:  # type: ignore[override]
+        self.sent += 1
+        return super().handle_request(request)
+
+
+def test_a_repeated_path_within_the_cache_ttl_sends_no_requests() -> None:
+    t = _CountingTransport()
+    b = _client_with_graphql_mock(t).browser
+
+    assert b.og3.og003_technical_data.system.payload.wac.mass.value == 12.5
+    first = t.sent
+    assert b.og3.og003_technical_data.system.payload.wac.mass.value == 12.5
+    assert t.sent == first
+
+
+def test_a_repeated_path_reloads_after_the_cache_ttl(monkeypatch: pytest.MonkeyPatch) -> None:
+    now = [1000.0]
+    monkeypatch.setattr(time, "time", lambda: now[0])
+    t = _CountingTransport()
+    b = _client_with_graphql_mock(t).browser
+
+    assert b.og3.og003_technical_data.system.payload.wac.mass.value == 12.5
+    first = t.sent
+    now[0] += 31
+    assert b.og3.og003_technical_data.system.payload.wac.mass.value == 12.5
+    assert t.sent == 2 * first
 
 
 def test_versioned_path_lists_properties() -> None:

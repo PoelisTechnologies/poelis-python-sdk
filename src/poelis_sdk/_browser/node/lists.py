@@ -41,17 +41,9 @@ def list_items(node: "_Node") -> "_NodeList":
     if node._level == "product":
         try:
             version_number: Optional[int] = _resolve_baseline_version_number(node)
-            if version_number is not None:
-                baseline_node = node.__class__(node._client, "version", node, str(version_number), f"v{version_number}")
-                baseline_node._cache_ttl = node._cache_ttl
-                return baseline_node._list_items()
-            draft_node = node.__class__(node._client, "version", node, None, "draft")
-            draft_node._cache_ttl = node._cache_ttl
-            return draft_node._list_items()
+            return node._version_node(version_number)._list_items()
         except Exception:
-            draft_node = node.__class__(node._client, "version", node, None, "draft")
-            draft_node._cache_ttl = node._cache_ttl
-            return draft_node._list_items()
+            return node._version_node(None)._list_items()
 
     if node._is_children_cache_stale():
         node._load_children()

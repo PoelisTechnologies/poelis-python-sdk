@@ -53,6 +53,7 @@ class _Node:
         self._cache_ttl: float = 30.0
         self._versions_cache: Optional[list[Any]] = None
         self._versions_loaded_at: Optional[float] = None
+        self._version_nodes: Dict[Optional[int], "_Node"] = {}
 
     def __repr__(self) -> str:  # pragma: no cover - notebook UX
         path = []
@@ -133,6 +134,17 @@ class _Node:
 
     def _get_version(self, version_name: str) -> "_Node":
         return get_version(self, version_name)
+
+    def _version_node(self, version_number: Optional[int]) -> "_Node":
+        node = self._version_nodes.get(version_number)
+        if node is None:
+            if version_number is None:
+                node = _Node(self._client, "version", self, None, "draft")
+            else:
+                node = _Node(self._client, "version", self, str(version_number), f"v{version_number}")
+            node._cache_ttl = self._cache_ttl
+            self._version_nodes[version_number] = node
+        return node
 
     # --- properties ---
     def _properties(self) -> List[Dict[str, Any]]:
@@ -227,25 +239,14 @@ class _Node:
         # Version pseudo-children for product nodes (e.g., v4, draft, baseline)
         if self._level == "product":
             if attr == "draft":
-                node = _Node(self._client, "version", self, None, "draft")
-                node._cache_ttl = self._cache_ttl
-                return node
+                return self._version_node(None)
             elif attr == "baseline":
                 try:
-                    version_number: Optional[int] = _resolve_baseline_version_number(self)
-                    if version_number is not None:
-                        node = _Node(self._client, "version", self, str(version_number), f"v{version_number}")
-                        node._cache_ttl = self._cache_ttl
-                        return node
-                    # If no versions found, fall back to draft
-                    node = _Node(self._client, "version", self, None, "draft")
-                    node._cache_ttl = self._cache_ttl
-                    return node
+                    # None (no versions yet) falls back to the draft
+                    return self._version_node(_resolve_baseline_version_number(self))
                 except Exception:
                     # On error, fall back to draft
-                    node = _Node(self._client, "version", self, None, "draft")
-                    node._cache_ttl = self._cache_ttl
-                    return node
+                    return self._version_node(None)
             elif attr.startswith("v") and attr[1:].isdigit():
                 version_number = int(attr[1:])
                 try:
@@ -264,15 +265,12 @@ class _Node:
                     # For other errors (e.g., network issues), still create the node
                     # to avoid breaking existing code that might handle errors differently
                     pass
-                node = _Node(self._client, "version", self, str(version_number), attr)
-                node._cache_ttl = self._cache_ttl
-                return node
+                return self._version_node(version_number)
             if attr not in ("list_items", "list_product_versions"):
                 try:
                     version_number = _resolve_baseline_version_number(self)
                     if version_number is not None:
-                        latest_node = _Node(self._client, "version", self, str(version_number), f"v{version_number}")
-                        latest_node._cache_ttl = self._cache_ttl
+                        latest_node = self._version_node(version_number)
                         if latest_node._is_children_cache_stale():
                             latest_node._load_children()
                         latest_node._raise_if_ambiguous_child(attr)
