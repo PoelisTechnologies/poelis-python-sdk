@@ -125,7 +125,7 @@ def _min_proto_matches(context: ssl.SSLContext, actual: int) -> bool:
     if reported > 0:
         return actual == reported
     # OpenSSL reports 0 when the context leaves the minimum unset.
-    return actual in (0, 0x0301, 0x0302, 0x0303, 0x0304)
+    return actual == 0
 
 
 def _ssl_ctx_pointer(context: ssl.SSLContext) -> Optional[int]:
@@ -184,7 +184,7 @@ def _executable_symbol(name: str) -> Optional[int]:
 
 def _elf_symbol_value(path: str, name: str) -> Optional[int]:
     header = _read_file(path, 0, 64)
-    if len(header) < 64 or header[:4] != b"\x7fELF" or header[4] != 2:
+    if header[:4] != b"\x7fELF" or header[4] != 2:
         return None
     endian = "<" if header[5] == 1 else ">"
     e_shoff = struct.unpack_from(endian + "Q", header, 40)[0]
@@ -195,7 +195,9 @@ def _elf_symbol_value(path: str, name: str) -> Optional[int]:
     sections = _read_file(path, e_shoff, e_shentsize * e_shnum)
     symtab = None
     for index in range(e_shnum):
-        sh_type, sh_offset, sh_size, sh_link, sh_entsize = _section(sections, index, e_shentsize, endian)
+        sh_type, sh_offset, sh_size, sh_link, sh_entsize = _section(
+            sections, index, e_shentsize, endian
+        )
         if sh_type == 2:
             symtab = (sh_offset, sh_size, sh_link, sh_entsize)
     if symtab is None:
@@ -209,7 +211,9 @@ def _elf_symbol_value(path: str, name: str) -> Optional[int]:
     wanted = name.encode()
     for index in range(sym_size // sym_entsize):
         offset = index * sym_entsize
-        st_name, _, _, st_shndx, st_value, _ = struct.unpack_from(endian + "IBBHQQ", symbols, offset)
+        st_name, _, _, st_shndx, st_value, _ = struct.unpack_from(
+            endian + "IBBHQQ", symbols, offset
+        )
         if st_shndx == 0:
             continue
         end = strings.find(b"\x00", st_name)

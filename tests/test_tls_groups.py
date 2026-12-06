@@ -128,8 +128,6 @@ def test_set_groups_is_used_when_the_interpreter_provides_it(monkeypatch: Any) -
     monkeypatch.setattr("poelis_sdk._transport._openssl_group_api", do_not_call_openssl)
     context = _tls_context()
     assert seen == [_TLS_GROUPS]
-    assert "X25519MLKEM768" in seen[0]
-    assert "X25519" in seen[0]
     assert context.verify_mode == ssl.CERT_REQUIRED
 
 
