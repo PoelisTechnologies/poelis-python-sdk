@@ -18,7 +18,19 @@ _SECP384R1 = 0x0018
 _CLASSICAL = frozenset({_X25519, _SECP256R1, _SECP384R1})
 
 
-def _client_hello_groups(context: ssl.SSLContext) -> list[int]:
+class _ContextWithoutSetGroups:
+    """SSL context whose set_groups lookup misses, including the C-level method."""
+
+    def __init__(self, inner: ssl.SSLContext) -> None:
+        self._inner = inner
+
+    def __getattr__(self, name: str) -> Any:
+        if name == "set_groups":
+            raise AttributeError(name)
+        return getattr(self._inner, name)
+
+
+def _client_hello_groups(context: Any) -> list[int]:
     box: dict[str, Any] = {"ready": threading.Event()}
 
     def serve() -> None:
@@ -120,10 +132,17 @@ def test_set_groups_offers_hybrid_and_classical_groups(monkeypatch: Any) -> None
 
 
 def test_missing_set_groups_keeps_the_default_groups(monkeypatch: Any) -> None:
-    if hasattr(ssl.SSLContext, "set_groups"):
-        monkeypatch.delattr(ssl.SSLContext, "set_groups")
-    groups = _client_hello_groups(_tls_context())
-    assert groups == _client_hello_groups(httpx.create_ssl_context())
+    real_create = httpx.create_ssl_context
+    baseline = real_create()
+
+    def create_without_set_groups(*args: Any, **kwargs: Any) -> _ContextWithoutSetGroups:
+        return _ContextWithoutSetGroups(real_create(*args, **kwargs))
+
+    monkeypatch.setattr(httpx, "create_ssl_context", create_without_set_groups)
+    context = _tls_context()
+    assert getattr(context, "set_groups", None) is None
+    groups = _client_hello_groups(context)
+    assert groups == _client_hello_groups(baseline)
     assert set(groups) & _CLASSICAL
 
 
