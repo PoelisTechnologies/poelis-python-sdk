@@ -1,18 +1,14 @@
 from __future__ import annotations
 
-import ctypes
-import os
 import random
 import re
 import ssl
-import struct
 import sys
-import sysconfig
 import time
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
-from typing import Any, Callable, Dict, Iterator, Mapping, Optional
+from typing import Any, Dict, Iterator, Mapping, Optional
 
 import httpx
 
@@ -46,235 +42,21 @@ _RETRY_STATUSES = frozenset({502, 503, 504})
 # Not ReadTimeout: the server may still be working.
 _RETRY_ERRORS = (httpx.NetworkError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
 
-# OpenSSL 3.5.0 is the first release that implements X25519MLKEM768.
-# The '?' prefix skips that group when this build does not have it.
-# X25519 stays, with its own key share, until the API edge negotiates the hybrid.
+# Python 3.15 adds SSLContext.set_groups. X25519MLKEM768 needs OpenSSL 3.5.0.
+# '?' skips the hybrid when this OpenSSL lacks it. X25519 stays for the current API.
 _TLS_GROUPS = "?*X25519MLKEM768:*X25519:secp256r1:secp384r1"
-_SSL_CTRL_SET_GROUPS_LIST = 92
-_SSL_CTRL_GET_MIN_PROTO_VERSION = 130
-_MISSING: Any = object()
-_group_api_cache: Any = _MISSING
-_openssl_libraries: list[Any] = []
-_Ctrl = ctypes.CFUNCTYPE(
-    ctypes.c_long, ctypes.c_void_p, ctypes.c_int, ctypes.c_long, ctypes.c_char_p
-)
-_Clear = ctypes.CFUNCTYPE(None)
 
 
 def _tls_context() -> ssl.SSLContext:
     context = httpx.create_ssl_context()
-    _apply_tls_groups(context)
-    return context
-
-
-def _apply_tls_groups(context: ssl.SSLContext) -> None:
     set_groups = getattr(context, "set_groups", None)
-    if set_groups is not None:
-        try:
-            set_groups(_TLS_GROUPS)
-        except ssl.SSLError:
-            return
-        return
-    apply = _openssl_group_api()
-    if apply is not None:
-        apply(context)
-
-
-def _openssl_group_api() -> Optional[Callable[[ssl.SSLContext], None]]:
-    global _group_api_cache
-    if _group_api_cache is _MISSING:
-        _group_api_cache = _load_openssl_group_api()
-    return _group_api_cache
-
-
-def _load_openssl_group_api() -> Optional[Callable[[ssl.SSLContext], None]]:
-    if sys.implementation.name != "cpython" or hasattr(sys, "gettotalrefcount"):
-        return None
-    if sysconfig.get_config_var("Py_GIL_DISABLED"):
-        return None
+    if set_groups is None:
+        return context
     try:
-        ctrl, clear = _openssl_entry_points()
-    except (OSError, ValueError, struct.error, AttributeError):
-        return None
-    if ctrl is None or clear is None:
-        return None
-
-    def apply(context: ssl.SSLContext) -> None:
-        ctx = _ssl_ctx_pointer(context)
-        if ctx is None:
-            return
-        if not _min_proto_matches(
-            context, ctrl(ctx, _SSL_CTRL_GET_MIN_PROTO_VERSION, 0, None)
-        ):
-            return
-        if ctrl(ctx, _SSL_CTRL_SET_GROUPS_LIST, 0, _TLS_GROUPS.encode()) != 1:
-            clear()
-
-    return apply
-
-
-def _cfunc_address(func: Any) -> int:
-    address = ctypes.cast(func, ctypes.c_void_p).value
-    if not address:
-        raise ValueError("missing openssl symbol")
-    return address
-
-
-def _min_proto_matches(context: ssl.SSLContext, actual: int) -> bool:
-    reported = int(context.minimum_version)
-    if reported > 0:
-        return actual == reported
-    # OpenSSL reports 0 when the context leaves the minimum unset.
-    return actual == 0
-
-
-def _ssl_ctx_pointer(context: ssl.SSLContext) -> Optional[int]:
-    # CPython PySSLContext starts with PyObject_HEAD, then SSL_CTX *ctx.
-    header = ctypes.sizeof(ctypes.c_ssize_t) + ctypes.sizeof(ctypes.c_void_p)
-    pointer = ctypes.cast(id(context) + header, ctypes.POINTER(ctypes.c_void_p)).contents.value
-    return pointer or None
-
-
-def _openssl_entry_points() -> tuple[Optional[Any], Optional[Any]]:
-    libssl = _mapped_library("libssl")
-    libcrypto = _mapped_library("libcrypto")
-    if libssl and libcrypto:
-        ssl_lib = ctypes.CDLL(libssl)
-        crypto_lib = ctypes.CDLL(libcrypto)
-        _openssl_libraries.extend((ssl_lib, crypto_lib))
-        return (
-            _Ctrl(_cfunc_address(ssl_lib.SSL_CTX_ctrl)),
-            _Clear(_cfunc_address(crypto_lib.ERR_clear_error)),
-        )
-    ctrl_at = _executable_symbol("SSL_CTX_ctrl")
-    clear_at = _executable_symbol("ERR_clear_error")
-    if ctrl_at is None or clear_at is None:
-        return None, None
-    return _Ctrl(ctrl_at), _Clear(clear_at)
-
-
-def _mapped_library(stem: str) -> Optional[str]:
-    try:
-        maps = open("/proc/self/maps")
-    except OSError:
-        return None
-    with maps:
-        for line in maps:
-            parts = line.split()
-            if len(parts) < 6:
-                continue
-            base = os.path.basename(parts[-1])
-            if base.startswith(stem + ".so") or base.startswith(stem + "-"):
-                return parts[-1]
-    return None
-
-
-def _executable_symbol(name: str) -> Optional[int]:
-    if sys.platform != "linux":
-        return None
-    path = os.path.realpath(sys.executable)
-    value = _elf_symbol_value(path, name)
-    if value is None:
-        return None
-    bias = _elf_load_bias(path, value)
-    if bias is None:
-        return None
-    return bias + value
-
-
-def _elf_symbol_value(path: str, name: str) -> Optional[int]:
-    header = _read_file(path, 0, 64)
-    if header[:4] != b"\x7fELF" or header[4] != 2:
-        return None
-    endian = "<" if header[5] == 1 else ">"
-    e_shoff = struct.unpack_from(endian + "Q", header, 40)[0]
-    e_shentsize = struct.unpack_from(endian + "H", header, 58)[0]
-    e_shnum = struct.unpack_from(endian + "H", header, 60)[0]
-    if e_shnum == 0 or e_shentsize < 64:
-        return None
-    sections = _read_file(path, e_shoff, e_shentsize * e_shnum)
-    symtab = None
-    for index in range(e_shnum):
-        sh_type, sh_offset, sh_size, sh_link, sh_entsize = _section(
-            sections, index, e_shentsize, endian
-        )
-        if sh_type == 2:
-            symtab = (sh_offset, sh_size, sh_link, sh_entsize)
-    if symtab is None:
-        return None
-    sym_offset, sym_size, str_index, sym_entsize = symtab
-    if sym_entsize < 24:
-        return None
-    _, str_offset, str_size, _, _ = _section(sections, str_index, e_shentsize, endian)
-    symbols = _read_file(path, sym_offset, sym_size)
-    strings = _read_file(path, str_offset, str_size)
-    wanted = name.encode()
-    for index in range(sym_size // sym_entsize):
-        offset = index * sym_entsize
-        st_name, _, _, st_shndx, st_value, _ = struct.unpack_from(
-            endian + "IBBHQQ", symbols, offset
-        )
-        if st_shndx == 0:
-            continue
-        end = strings.find(b"\x00", st_name)
-        if strings[st_name:end] == wanted:
-            return st_value
-    return None
-
-
-def _section(
-    sections: bytes, index: int, entsize: int, endian: str
-) -> tuple[int, int, int, int, int]:
-    start = index * entsize
-    sh_type = struct.unpack_from(endian + "I", sections, start + 4)[0]
-    sh_offset = struct.unpack_from(endian + "Q", sections, start + 24)[0]
-    sh_size = struct.unpack_from(endian + "Q", sections, start + 32)[0]
-    sh_link = struct.unpack_from(endian + "I", sections, start + 40)[0]
-    sh_entsize = struct.unpack_from(endian + "Q", sections, start + 56)[0]
-    return sh_type, sh_offset, sh_size, sh_link, sh_entsize
-
-
-def _elf_load_bias(path: str, symbol_value: int) -> Optional[int]:
-    header = _read_file(path, 0, 64)
-    endian = "<" if header[5] == 1 else ">"
-    e_phoff = struct.unpack_from(endian + "Q", header, 32)[0]
-    e_phentsize = struct.unpack_from(endian + "H", header, 54)[0]
-    e_phnum = struct.unpack_from(endian + "H", header, 56)[0]
-    if e_phnum == 0 or e_phentsize < 56:
-        return None
-    programs = _read_file(path, e_phoff, e_phentsize * e_phnum)
-    for index in range(e_phnum):
-        start = index * e_phentsize
-        p_type, _, p_offset, p_vaddr, _, _, p_memsz, _ = struct.unpack_from(
-            endian + "IIQQQQQQ", programs, start
-        )
-        if p_type != 1 or not (p_vaddr <= symbol_value < p_vaddr + p_memsz):
-            continue
-        mapped = _map_start(path, p_offset)
-        if mapped is None:
-            return None
-        return mapped - p_vaddr
-    return None
-
-
-def _map_start(path: str, file_offset: int) -> Optional[int]:
-    real = os.path.realpath(path)
-    with open("/proc/self/maps") as handle:
-        for line in handle:
-            parts = line.split()
-            if len(parts) < 6 or parts[-1] != real or int(parts[2], 16) != file_offset:
-                continue
-            return int(parts[0].split("-")[0], 16)
-    return None
-
-
-def _read_file(path: str, offset: int, size: int) -> bytes:
-    with open(path, "rb") as handle:
-        handle.seek(offset)
-        data = handle.read(size)
-    if len(data) != size:
-        raise ValueError(path)
-    return data
+        set_groups(_TLS_GROUPS)
+    except ssl.SSLError:
+        return context
+    return context
 
 
 class Transport:
