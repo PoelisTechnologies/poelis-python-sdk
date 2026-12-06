@@ -124,7 +124,7 @@ jobs:
           exit 1
         fi
         if gh release view "$TAG" >/dev/null 2>&1; then
-          echo "GitHub Release $TAG already exists"
+          gh release upload "$TAG" "${assets[@]}" --clobber
         else
           gh release create "$TAG" \
             --title "$TAG" \
