@@ -12,6 +12,7 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      id-token: write
     outputs:
       version: ${{ steps.v.outputs.version }}
 
@@ -72,25 +73,64 @@ jobs:
           fi
         done
 
+    - name: Install cosign
+      uses: sigstore/cosign-installer@v4.1.4
+      with:
+        cosign-release: v3.1.5
+
+    - name: Sign sdist and wheel
+      run: |
+        found=0
+        identity="https://github.com/${GITHUB_REPOSITORY}/.github/workflows/publish-on-push.yml@${GITHUB_REF}"
+        issuer="https://token.actions.githubusercontent.com"
+        for pkg in dist/*.whl dist/*.tar.gz; do
+          [ -f "$pkg" ] || continue
+          found=1
+          cosign sign-blob --yes \
+            --signing-algorithm ecdsa-sha2-384-nistp384 \
+            --new-bundle-format \
+            --bundle "${pkg}.sigstore.json" \
+            "$pkg"
+          cosign verify-blob \
+            --bundle "${pkg}.sigstore.json" \
+            --certificate-identity "$identity" \
+            --certificate-oidc-issuer "$issuer" \
+            "$pkg"
+        done
+        if [ "$found" -eq 0 ]; then
+          echo "No sdist or wheel to sign"
+          exit 1
+        fi
+
     - name: Publish to PyPI with twine
       env:
         TWINE_USERNAME: __token__
         TWINE_PASSWORD: ${{ secrets.PYPI_API_TOKEN }}
       run: |
-        uvx --from 'twine>=7' twine upload --skip-existing --verbose dist/*
+        uvx --from 'twine>=7' twine upload --skip-existing --verbose dist/*.whl dist/*.tar.gz
 
     - name: Create GitHub Release
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       run: |
         TAG="v${{ steps.v.outputs.version }}"
+        assets=()
+        for asset in dist/*.whl dist/*.tar.gz dist/*.sigstore.json; do
+          [ -f "$asset" ] || continue
+          assets+=("$asset")
+        done
+        if [ ${#assets[@]} -eq 0 ]; then
+          echo "No release assets"
+          exit 1
+        fi
         if gh release view "$TAG" >/dev/null 2>&1; then
-          echo "GitHub Release $TAG already exists"
+          gh release upload "$TAG" "${assets[@]}" --clobber
         else
           gh release create "$TAG" \
             --title "$TAG" \
             --generate-notes \
-            --latest
+            --latest \
+            "${assets[@]}"
         fi
 
   package-matlab-toolbox:
