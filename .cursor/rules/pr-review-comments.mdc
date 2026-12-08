@@ -1,0 +1,17 @@
+---
+description: After opening a pull request, watch review comments, fix only correct findings, and resolve the rest
+alwaysApply: true
+---
+
+# Review comments after a pull request
+
+After you open a pull request, keep watching it for review comments.
+
+For each finding, check it against the current code before changing anything.
+
+- The finding is correct: fix it, then push. Leave the thread open until that fix is on the branch.
+- The finding is not correct: do not change the code. Reply on that thread with why it is wrong, dismiss the finding, and mark the GitHub review thread resolved.
+
+A comment that only restates the pull request, or a notice that a review is paused, is not a finding. Leave it.
+
+Qodo dismissals follow `qodo-dismiss.mdc`. Reply on that finding's own thread, start the comment with `@qodo`, and say why. That reply is what dismisses the finding and resolves the Qodo thread.

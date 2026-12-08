@@ -1,0 +1,13 @@
+---
+description: How to dismiss a Qodo pull request finding. Use when a Qodo review comment should be dismissed or when replying to Qodo on a pull request.
+alwaysApply: false
+---
+
+# Dismiss a Qodo finding
+
+Reply on the finding's own thread. Start the comment with `@qodo`, `/qodo`, or `qodo`. There is no `/dismiss` command. Say why in plain language. Qodo records one of four reasons: false positive, rejected, deferred, or intentional. It then strikes the finding and resolves the thread. A comment on the pull request itself applies to the whole review, not one finding. Mention `@qodo` again on every follow-up.
+
+Sources:
+
+- https://docs.qodo.ai/code-review/chat-with-qodo-in-your-pull-requests
+- https://docs.qodo.ai/code-review/dismiss-a-finding
