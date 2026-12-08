@@ -29,6 +29,12 @@ See `notebooks/try_poelis_sdk.ipynb` for complete examples including authenticat
 pip install -U poelis-sdk
 ```
 
+## TLS
+
+HTTPS requests offer the TLS 1.3 hybrid group `X25519MLKEM768` and the classical groups `X25519`, `secp256r1`, and `secp384r1`. The classical groups stay offered so the client can still reach the API before that edge negotiates the hybrid.
+
+The SDK sets that list with `ssl.SSLContext.set_groups`, which Python adds in 3.15. `X25519MLKEM768` requires OpenSSL 3.5.0 or later. On an older Python, or when OpenSSL rejects the list, the SDK keeps the interpreter's default groups. OpenSSL 3.5.0 and later already include `X25519MLKEM768` in that default list.
+
 ## Quick Start
 
 The SDK and the MATLAB toolbox use an **SDK key**. A REST API key does not work here: it is only for the public REST API.

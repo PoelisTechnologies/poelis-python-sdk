@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import random
 import re
+import ssl
 import sys
 import time
 from contextlib import contextmanager
@@ -41,6 +42,22 @@ _RETRY_STATUSES = frozenset({502, 503, 504})
 # Not ReadTimeout: the server may still be working.
 _RETRY_ERRORS = (httpx.NetworkError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
 
+# Python 3.15 adds SSLContext.set_groups. X25519MLKEM768 needs OpenSSL 3.5.0.
+# '?' skips the hybrid when this OpenSSL lacks it. X25519 stays for the current API.
+_TLS_GROUPS = "?*X25519MLKEM768:*X25519:secp256r1:secp384r1"
+
+
+def _tls_context() -> ssl.SSLContext:
+    context = httpx.create_ssl_context()
+    set_groups = getattr(context, "set_groups", None)
+    if set_groups is None:
+        return context
+    try:
+        set_groups(_TLS_GROUPS)
+    except ssl.SSLError:
+        return context
+    return context
+
 
 class Transport:
     """Synchronous HTTP transport using httpx.Client.
@@ -62,7 +79,9 @@ class Transport:
             timeout_seconds: Request timeout in seconds.
         """
 
-        self._client = httpx.Client(base_url=base_url, timeout=timeout_seconds)
+        self._client = httpx.Client(
+            base_url=base_url, timeout=timeout_seconds, verify=_tls_context()
+        )
         self._api_key = api_key
 
     def _headers(self, extra: Optional[Mapping[str, str]] = None) -> Dict[str, str]:
