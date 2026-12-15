@@ -42,20 +42,17 @@ _RETRY_STATUSES = frozenset({502, 503, 504})
 # Not ReadTimeout: the server may still be working.
 _RETRY_ERRORS = (httpx.NetworkError, httpx.ConnectTimeout, httpx.RemoteProtocolError)
 
-# Python 3.15 adds SSLContext.set_groups. X25519MLKEM768 needs OpenSSL 3.5.0.
-# '?' skips the hybrid when this OpenSSL lacks it. X25519 stays for the current API.
+# '?' skips the hybrid when this OpenSSL (before 3.5) lacks it.
 _TLS_GROUPS = "?*X25519MLKEM768:*X25519:secp256r1:secp384r1"
 
 
 def _tls_context() -> ssl.SSLContext:
     context = httpx.create_ssl_context()
-    set_groups = getattr(context, "set_groups", None)
-    if set_groups is None:
-        return context
-    try:
-        set_groups(_TLS_GROUPS)
-    except ssl.SSLError:
-        return context
+    if hasattr(context, "set_groups"):  # Python 3.15+
+        try:
+            context.set_groups(_TLS_GROUPS)
+        except ssl.SSLError:
+            pass
     return context
 
 
