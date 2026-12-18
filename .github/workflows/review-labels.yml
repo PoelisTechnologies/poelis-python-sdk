@@ -1,0 +1,129 @@
+name: Review labels
+
+# Keeps review labels in step with the reviews on a pull request:
+# - changes-requested: a reviewer asked for changes and the author has not asked them to look again.
+# - approved: at least one approval, and nobody's latest review asks for changes.
+#   Each reviewer's latest approval, change request or dismissal counts; comments never change these two.
+# - Merge Risk: one of five labels, from the "Risk: N/5" line of the latest AI review summary
+#   (the Cursor automation's comment review that carries the poelis-pr-review marker).
+#
+# Re-requests and closes listen on pull_request, which uses this file from the pull request's base branch,
+# and on pull_request_target, which uses the default branch's copy and also runs while a pull request has
+# merge conflicts (GitHub skips the other events then). It checks out no code. A sweep every three hours,
+# also from the default branch, resyncs every open pull request to catch reviews on conflicted ones.
+# Running twice for one event is harmless: the sync sets the same labels, one run after the other.
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+  pull_request:
+    types: [review_requested, closed]
+  pull_request_target:
+    types: [review_requested, closed]
+  schedule:
+    - cron: "17 */3 * * *"
+  workflow_dispatch:
+
+permissions:
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: review-labels-${{ github.event.pull_request.number || 'sweep' }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Dependabot events get a read-only token. Comment-only reviews matter only when they come from the
+    # AI review, which carries the risk score.
+    if: >-
+      github.actor != 'dependabot[bot]'
+      && !(github.event_name == 'pull_request_review'
+           && github.event.review.state == 'commented'
+           && github.event.review.user.login != 'cursor[bot]')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      CLOSED: ${{ github.event.action == 'closed' }}
+    steps:
+      - name: Sync review labels
+        run: |
+          set -euo pipefail
+          gh label create changes-requested --color d73a4a --description "A reviewer requested changes" 2>/dev/null || true
+          gh label create approved --color 0e8a16 --description "Approved, and no reviewer is waiting for changes" 2>/dev/null || true
+          risk_labels=("Merge Risk: ⚪ Trivial" "Merge Risk: 🟢 Low" "Merge Risk: 🟡 Medium" "Merge Risk: 🟠 High" "Merge Risk: 🔴 Critical")
+          risk_colors=(ededed c2e0c6 fef2c0 f9d0c4 e99695)
+          for i in 0 1 2 3 4; do
+            gh label create "${risk_labels[$i]}" --color "${risk_colors[$i]}" --description "AI review risk score $((i + 1))/5" 2>/dev/null || true
+          done
+
+          sync() {
+            local pr="$1" closed="$2" current state
+            current="$(gh api "repos/$GH_REPO/issues/$pr" --jq '[.labels[].name]')"
+            set_label() {
+              local has
+              has="$(jq --arg l "$1" 'index($l) != null' <<<"$current")"
+              if [ "$2" = "true" ] && [ "$has" != "true" ]; then
+                gh api -X POST "repos/$GH_REPO/issues/$pr/labels" -f "labels[]=$1" >/dev/null
+                echo "#$pr: added $1"
+              elif [ "$2" != "true" ] && [ "$has" = "true" ]; then
+                gh api -X DELETE "repos/$GH_REPO/issues/$pr/labels/$(jq -rn --arg l "$1" '$l | @uri')" >/dev/null
+                echo "#$pr: removed $1"
+              fi
+            }
+
+            # A closed pull request waits for nobody. The approved label stays as a record.
+            if [ "$closed" = "true" ]; then
+              set_label changes-requested false
+              return
+            fi
+
+            local reviews requested
+            reviews="$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$pr/reviews" | jq 'add // []')"
+            requested="$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.requested_reviewers[].login]')"
+            state="$(jq -n --argjson reviews "$reviews" --argjson requested "$requested" '{reviews: $reviews, requested: $requested}' | jq -c '
+              (.requested) as $requested
+              | [.reviews[]
+                 | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
+              | group_by(.user.login)
+              | map(max_by(.submitted_at))
+              | {
+                  blocking: map(select(.state == "CHANGES_REQUESTED") | .user.login),
+                  approvers: map(select(.state == "APPROVED") | .user.login)
+                }
+              | .waiting_on_author = (.blocking - $requested)
+              | .changes_requested = (.waiting_on_author | length > 0)
+              | .approved = ((.approvers | length > 0) and (.blocking | length == 0))
+            ')"
+            echo "#$pr: $state"
+            set_label changes-requested "$(jq -r .changes_requested <<<"$state")"
+            set_label approved "$(jq -r .approved <<<"$state")"
+
+            # The latest AI review summary with a risk line decides the one Merge Risk label.
+            local risk i
+            risk="$(jq -r '
+              [ .[]
+                | select(.user.login == "cursor[bot]" and (.body | contains("poelis-pr-review")))
+                | (.body | [match("\\*\\*Risk: ([1-5])/5")] | first) as $m
+                | select($m != null)
+                | {at: .submitted_at, score: ($m.captures[0].string | tonumber)} ]
+              | max_by(.at) | .score // empty
+            ' <<<"$reviews")"
+            if [ -n "$risk" ]; then
+              echo "#$pr: risk $risk/5"
+              for i in 0 1 2 3 4; do
+                set_label "${risk_labels[$i]}" "$([ $((i + 1)) -eq "$risk" ] && echo true || echo false)"
+              done
+            fi
+          }
+
+          if [ -n "$PR_NUMBER" ]; then
+            sync "$PR_NUMBER" "$CLOSED"
+          else
+            open_prs="$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number')"
+            for pr in $open_prs; do
+              sync "$pr" false
+            done
+          fi
