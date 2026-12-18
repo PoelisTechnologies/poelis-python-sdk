@@ -10,9 +10,18 @@ updates:
       - "dependencies"
     rebase-strategy: "auto"
     groups:
+      # Minor and patch updates auto-merge; majors get their own PR for a person.
       dependencies:
         patterns:
           - "*"
+        update-types:
+          - "minor"
+          - "patch"
+      majors:
+        patterns:
+          - "*"
+        update-types:
+          - "major"
     open-pull-requests-limit: 5
     versioning-strategy: "increase"
     commit-message:
