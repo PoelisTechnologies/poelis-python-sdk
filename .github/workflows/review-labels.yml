@@ -6,13 +6,17 @@ name: Review labels
 # Each reviewer's latest approval, change request or dismissal counts. Comments never change the state,
 # so bot reviews that only comment are ignored.
 #
-# GitHub skips pull_request and review workflows while a pull request has merge conflicts. Re-requests and
-# closes therefore use pull_request_target (it reads this file from the default branch and checks out no
-# code), and a sweep every three hours resyncs every open pull request to catch reviews on conflicted ones.
+# Re-requests and closes listen on pull_request, which uses this file from the pull request's base branch,
+# and on pull_request_target, which uses the default branch's copy and also runs while a pull request has
+# merge conflicts (GitHub skips the other events then). It checks out no code. A sweep every three hours,
+# also from the default branch, resyncs every open pull request to catch reviews on conflicted ones.
+# Running twice for one event is harmless: the sync sets the same labels, one run after the other.
 
 on:
   pull_request_review:
     types: [submitted, dismissed]
+  pull_request:
+    types: [review_requested, closed]
   pull_request_target:
     types: [review_requested, closed]
   schedule:
