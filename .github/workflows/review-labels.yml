@@ -1,0 +1,79 @@
+name: Review labels
+
+# Keeps two labels in step with the reviews on a pull request:
+# - changes-requested: a reviewer asked for changes and the author has not asked them to look again.
+# - approved: at least one approval, and nobody's latest review asks for changes.
+# Each reviewer's latest approval, change request or dismissal counts. Comments never change the state,
+# so bot reviews that only comment are ignored.
+
+on:
+  pull_request_review:
+    types: [submitted, dismissed]
+  pull_request:
+    types: [review_requested, closed]
+
+permissions:
+  issues: write
+  pull-requests: write
+
+concurrency:
+  group: review-labels-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    # Dependabot events get a read-only token, and comment-only reviews cannot change the state.
+    if: >-
+      github.actor != 'dependabot[bot]'
+      && !(github.event_name == 'pull_request_review' && github.event.review.state == 'commented')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      CLOSED: ${{ github.event.action == 'closed' }}
+    steps:
+      - name: Sync review labels
+        run: |
+          set -euo pipefail
+          gh label create changes-requested --color d73a4a --description "A reviewer requested changes" 2>/dev/null || true
+          gh label create approved --color 0e8a16 --description "Approved, and no reviewer is waiting for changes" 2>/dev/null || true
+
+          current="$(gh api "repos/$GH_REPO/issues/$PR_NUMBER" --jq '[.labels[].name]')"
+          has() { jq -e --arg l "$1" 'index($l) != null' <<<"$current" >/dev/null; }
+          set_label() {
+            if [ "$2" = "true" ] && ! has "$1"; then
+              gh api -X POST "repos/$GH_REPO/issues/$PR_NUMBER/labels" -f "labels[]=$1" >/dev/null
+              echo "Added $1"
+            elif [ "$2" != "true" ] && has "$1"; then
+              gh api -X DELETE "repos/$GH_REPO/issues/$PR_NUMBER/labels/$1" >/dev/null
+              echo "Removed $1"
+            fi
+          }
+
+          # A closed pull request waits for nobody. The approved label stays as a record.
+          if [ "$CLOSED" = "true" ]; then
+            set_label changes-requested false
+            exit 0
+          fi
+
+          reviews="$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$PR_NUMBER/reviews" | jq 'add // []')"
+          requested="$(gh api "repos/$GH_REPO/pulls/$PR_NUMBER" --jq '[.requested_reviewers[].login]')"
+          state="$(jq -n --argjson reviews "$reviews" --argjson requested "$requested" '{reviews: $reviews, requested: $requested}' | jq -c '
+            (.requested) as $requested
+            | [.reviews[]
+               | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED" or .state == "DISMISSED")]
+            | group_by(.user.login)
+            | map(max_by(.submitted_at))
+            | {
+                blocking: map(select(.state == "CHANGES_REQUESTED") | .user.login),
+                approvers: map(select(.state == "APPROVED") | .user.login)
+              }
+            | .waiting_on_author = (.blocking - $requested)
+            | .changes_requested = (.waiting_on_author | length > 0)
+            | .approved = ((.approvers | length > 0) and (.blocking | length == 0))
+          ')"
+          echo "$state"
+
+          set_label changes-requested "$(jq -r .changes_requested <<<"$state")"
+          set_label approved "$(jq -r .approved <<<"$state")"
