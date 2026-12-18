@@ -33,7 +33,13 @@ jobs:
         if: >-
           steps.meta.outputs.update-type == 'version-update:semver-minor'
           || steps.meta.outputs.update-type == 'version-update:semver-patch'
-        run: gh pr merge --auto --squash "$PR_URL"
+        # A rebase re-runs this job; enabling auto-merge twice is an error, so skip when it is on.
+        run: |
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            echo "Auto-merge is already on."
+          else
+            gh pr merge --auto --squash "$PR_URL"
+          fi
 
       - name: Leave majors and unknown updates for a person
         if: >-
