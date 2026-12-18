@@ -1,0 +1,50 @@
+name: Dependabot auto-merge
+
+# Squash-merges Dependabot minor and patch updates into main once the required checks pass.
+# Major updates (including Syncfusion majors, which need a new license key) stay for a person.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    name: Enable auto-merge
+    if: >-
+      github.event.pull_request.user.login == 'dependabot[bot]'
+      && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-latest
+    env:
+      PR_URL: ${{ github.event.pull_request.html_url }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Read Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ github.token }}
+
+      # For a grouped PR, update-type is the highest bump in the group, so one major keeps the whole PR manual.
+      - name: Enable auto-merge for minor and patch updates
+        if: >-
+          steps.meta.outputs.update-type == 'version-update:semver-minor'
+          || steps.meta.outputs.update-type == 'version-update:semver-patch'
+        # A rebase re-runs this job; enabling auto-merge twice is an error, so skip when it is on.
+        run: |
+          if [ "$(gh pr view "$PR_URL" --json autoMergeRequest --jq '.autoMergeRequest != null')" = "true" ]; then
+            echo "Auto-merge is already on."
+          else
+            gh pr merge --auto --squash "$PR_URL"
+          fi
+
+      - name: Leave majors and unknown updates for a person
+        if: >-
+          steps.meta.outputs.update-type != 'version-update:semver-minor'
+          && steps.meta.outputs.update-type != 'version-update:semver-patch'
+        run: |
+          echo "Update type '${{ steps.meta.outputs.update-type }}' needs a manual merge."
+          gh pr merge --disable-auto "$PR_URL" || true
