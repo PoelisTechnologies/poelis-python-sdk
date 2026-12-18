@@ -92,7 +92,8 @@ jobs:
           if [ -n "$PR_NUMBER" ]; then
             sync "$PR_NUMBER" "$CLOSED"
           else
-            for pr in $(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number'); do
+            open_prs="$(gh api --paginate "repos/$GH_REPO/pulls?state=open&per_page=100" --jq '.[].number')"
+            for pr in $open_prs; do
               sync "$pr" false
             done
           fi
