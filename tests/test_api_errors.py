@@ -65,6 +65,18 @@ def _error(message: str, code: str | None = None, *, path: bool = True) -> dict[
             "Invalid input. Variable '$id' got invalid value 1",
         ),
         (
+            _error("circular_dependency: property cannot depend on itself"),
+            InvalidInputError,
+            "circular_dependency",
+            "A formula cannot depend on itself",
+        ),
+        (
+            _error("formula_expression must contain at least one dependency"),
+            InvalidInputError,
+            None,
+            "Invalid input. formula_expression must contain at least one dependency",
+        ),
+        (
             _error("An unexpected error occurred"),
             ServerError,
             None,

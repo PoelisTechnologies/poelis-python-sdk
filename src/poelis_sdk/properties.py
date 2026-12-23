@@ -750,7 +750,7 @@ class PropertiesClient:
             formula_expression: Expression that refers to other properties by id as
                 ``@{property_id}``, for example ``"@{id1} * @{id2}"``. Each one must be a
                 numeric or formula property in the draft of the same workspace that you
-                can access.
+                can access. The expression needs at least one.
             position: Optional position for ordering. Defaults to after the item's
                 other properties.
 
@@ -810,8 +810,7 @@ class PropertiesClient:
             NotFoundError: If property doesn't exist.
             UnauthorizedError: If permission denied.
             InvalidInputError: If the expression or one of its references is not valid.
-            ClientError: For other rejected requests, such as a formula that would depend
-                on itself.
+            ClientError: For other rejected requests, such as a missing change title.
         """
         variables = {
             "id": id,
