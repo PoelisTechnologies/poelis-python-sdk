@@ -11,6 +11,11 @@ from .utils import _ambiguous_key_error, _assign_keys, _safe_key
 if TYPE_CHECKING:  # pragma: no cover
     from .nodes import _Node
 
+_FORMULA_VALUE_ERROR = (
+    "Formula properties cannot be updated with change_property, because their value is computed. "
+    "Use client.properties.update_formula_property to change the expression."
+)
+
 
 class _PropsNode:
     """Pseudo-node that exposes item properties as child attributes by display name.
@@ -310,7 +315,7 @@ class _PropWrapper:
                 - Text: string
                 - Date: string in ISO 8601 format (YYYY-MM-DD)
                 - Status: string (DRAFT, UNDER_REVIEW, or DONE)
-                - Formula: read-only
+                - Formula: not supported, use client.properties.update_formula_property
                 - Matrix: 2D array (will be converted to JSON string)
             title: Change title shown in the property history (sent as 'reason').
             description: Change description shown in the property history.
@@ -354,18 +359,12 @@ class _PropWrapper:
             raise RuntimeError("Properties client not available. Cannot update property.")
 
         if self._raw.get("formulaExpression") is not None or self._raw.get("formulaDependencies"):
-            raise ValueError(
-                "Formula properties cannot be updated via the SDK. "
-                "They are computed from their expression and dependencies."
-            )
+            raise ValueError(_FORMULA_VALUE_ERROR)
 
         # Determine property type from _raw data
         property_type = self._get_property_type()
         if property_type == "formula":
-            raise ValueError(
-                "Formula properties cannot be updated via the SDK. "
-                "They are computed from their expression and dependencies."
-            )
+            raise ValueError(_FORMULA_VALUE_ERROR)
         # Build mutation parameters
         mutation_params: Dict[str, Any] = {"id": property_id}
 
@@ -498,10 +497,7 @@ class _PropWrapper:
             # Convert to JSON string (handles numbers, arrays, matrices)
             return PropertiesClient._convert_numeric_value(value)
         elif property_type == "formula":
-            raise ValueError(
-                "Formula properties cannot be updated via the SDK. "
-                "They are computed from their expression and dependencies."
-            )
+            raise ValueError(_FORMULA_VALUE_ERROR)
         elif property_type == "matrix":
             return PropertiesClient._convert_numeric_value(value)
         elif property_type == "text":
@@ -521,6 +517,15 @@ class _PropWrapper:
             return PropertiesClient._validate_status_value(value)
         else:
             raise ValueError(f"Unknown property type for value conversion: {property_type}")
+
+    @property
+    def id(self) -> Optional[str]:
+        """Return the property id, which formulas refer to as ``@{id}``.
+
+        Read it from the draft (``product.draft``): a property in a version has another id.
+        """
+        prop_id = self._raw.get("id")
+        return str(prop_id) if prop_id is not None else None
 
     @property
     def category(self) -> Optional[str]:
@@ -560,7 +565,7 @@ class _PropWrapper:
 
     def __dir__(self) -> List[str]:  # pragma: no cover - notebook UX
         # Expose only the minimal attributes for browsing
-        return ["value", "category", "unit", "change_property"]
+        return ["id", "value", "category", "unit", "change_property"]
 
     def __repr__(self) -> str:  # pragma: no cover - notebook UX
         name = self._raw.get("readableId") or self._raw.get("name") or self._raw.get("id")
