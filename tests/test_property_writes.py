@@ -310,7 +310,8 @@ def test_change_property_formula_value_is_rejected(mock_client: PoelisClient) ->
 
     wrapper = _PropWrapper(raw_prop, client=mock_client)
 
-    with pytest.raises(ValueError, match="Formula properties cannot be updated"):
+    assert wrapper.id == "prop-f1"
+    with pytest.raises(ValueError, match="update_formula_property"):
         wrapper.change_property(99)
 
 

@@ -66,6 +66,9 @@ class _RecordingTransport:
             ("items(productId:", "items.list_by_product"),
             ("item(id:", "items.get"),
             ("searchProperties(", "search.properties"),
+            ("SdkPropertyPositions", "properties.create_formula_property"),
+            ("createFormulaProperty(", "properties.create_formula_property"),
+            ("updateFormulaProperty(", "properties.update_formula_property"),
             ("sdkProperties(", "browser.sdk_properties"),
             ("properties(itemId:", "browser.properties"),
             ("updateMatrixProperty(", "properties.update_matrix_property"),
@@ -79,6 +82,9 @@ class _RecordingTransport:
         return "unknown"
 
     def _payload_for(self, query: str, variables: Dict[str, Any]) -> Dict[str, Any]:
+        if "SdkPropertyPositions" in query:
+            return {"data": {"sdkProperties": [{"position": 1000}]}}
+
         if "files(" in query:
             return {"data": {"files": {"files": []}}}
         if "product(id:" in query:
@@ -359,6 +365,10 @@ class _RecordingTransport:
             field_name = "sdkProperties" if "sdkProperties(" in query else "properties"
             return {"data": {field_name: base_props}}
 
+        for field_name in ("createFormulaProperty", "updateFormulaProperty"):
+            if f"{field_name}(" in query:
+                return {"data": {field_name: {"id": variables.get("id", "pf1"), "value": "42"}}}
+
         if "updateNumericProperty(" in query:
             return {
                 "data": {
@@ -520,6 +530,10 @@ def collect_sdk_graphql_documents() -> List[GraphQLDocument]:
     client.properties.update_date_property(id="pd1", value="2026-02-01", changed_via="PYTHON_SDK")
     client.properties.update_status_property(id="ps1", value="DONE")
     client.properties.update_status_property(id="ps1", value="DONE", changed_via="PYTHON_SDK")
+    client.properties.create_formula_property(
+        item_id="i1", name="Double", key="double", formula_expression="@{pn1} * 2"
+    )
+    client.properties.update_formula_property(id="pf1", formula_expression="@{pn1} * 3")
 
     workspace = client.browser["workspace_main"]
     product = workspace["widget_product"]

@@ -153,6 +153,27 @@ item_unit = item.some_property.unit  # Access property units directly
 
 For property type `formula`, `property.category` and `property.unit` is always `None`. The unit is part of the value itself: the value is the computed result of the expression (e.g. `"10 kg"`), so there is no separate unit field. For invalid formulas, `property.value` is `None`.
 
+A formula refers to other properties by id, as `@{property-id}`. Read the ids from the draft, because a property in a version has another id. Poelis computes the value:
+
+```python
+item = product.draft.item1
+
+area = poelis_client.properties.create_formula_property(
+    item_id="item-id",
+    name="Area",
+    key="area",
+    formula_expression=f"@{{{item.width.id}}} * @{{{item.length.id}}}",
+)
+print(area["value"])  # e.g. "6 m^2"
+
+poelis_client.properties.update_formula_property(
+    id=area["id"],
+    formula_expression=f"@{{{item.width.id}}} * 2",
+)
+```
+
+`items.list` returns the item ids. You can use numeric and formula properties of any product in the same workspace that you have access to. If an expression is not valid, the SDK raises `InvalidInputError` and nothing is saved.
+
 ## Property Change Detection
 
 The SDK can automatically warn you when property values change between script/notebook runs. This is useful when you're using property values for calculations and want to be notified if a colleague changes them in the webapp.

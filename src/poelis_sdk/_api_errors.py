@@ -28,9 +28,12 @@ _WRITE_ACCESS_HINT = (
     "Write operations require ADMIN or EDITOR role for the workspace or product. "
     "Users with VIEWER role can only read data."
 )
+# The API sends these input errors without a code.
+_INPUT_PREFIXES = ("Variable '$", "formula_expression ")
 _INPUT_HINTS = {
     "invalid_date_format": "Date must be in ISO 8601 format: YYYY-MM-DD.",
     "invalid_status_value": "Status must be one of: DRAFT, UNDER_REVIEW, DONE.",
+    "circular_dependency": "A formula cannot depend on itself, directly or through other formulas.",
 }
 
 
@@ -74,7 +77,7 @@ def raise_for_errors(payload: dict[str, Any], *, write: bool = False) -> None:
         reason = f"Access denied: {detail}." if detail else "Access denied."
         raise UnauthorizedError(403, message=f"{reason} {hint}", error_code=code)
 
-    if code in _INPUT_HINTS or (code or "").startswith("invalid_") or message.startswith("Variable '$"):
+    if code in _INPUT_HINTS or (code or "").startswith("invalid_") or message.startswith(_INPUT_PREFIXES):
         label = _INPUT_HINTS.get(code) or (_sentence(code) if code else "Invalid input.")
         raise InvalidInputError(400, message=f"{label} {detail}".strip(), error_code=code)
 

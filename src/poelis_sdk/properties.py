@@ -13,6 +13,56 @@ _READABLE_ID_DEPRECATED = (
     "readable_id is deprecated and will be removed in a future version. Use key instead."
 )
 
+_FORMULA_FIELDS = (
+    "id readableId itemId name position value parsedValue formulaExpression draftPropertyId deleted"
+)
+
+_CREATE_FORMULA_MUTATION = f"""
+mutation SdkCreateFormulaProperty(
+  $itemId: ID!, $name: String!, $readableId: String!, $position: Float!, $formulaExpression: String!
+) {{
+  createFormulaProperty(
+    itemId: $itemId
+    name: $name
+    readableId: $readableId
+    position: $position
+    formulaExpression: $formulaExpression
+  ) {{ {_FORMULA_FIELDS} }}
+}}
+"""
+
+_UPDATE_FORMULA_MUTATION = f"""
+mutation SdkUpdateFormulaProperty(
+  $id: ID!, $itemId: ID, $name: String, $readableId: String, $position: Float,
+  $formulaExpression: String, $reason: String, $description: String, $changedVia: ChangedVia
+) {{
+  updateFormulaProperty(
+    id: $id
+    itemId: $itemId
+    name: $name
+    readableId: $readableId
+    position: $position
+    formulaExpression: $formulaExpression
+    reason: $reason
+    description: $description
+    changedVia: $changedVia
+  ) {{ {_FORMULA_FIELDS} }}
+}}
+"""
+
+_PROPERTY_POSITIONS_QUERY = """
+query SdkPropertyPositions($itemId: ID!) {
+  sdkProperties(itemId: $itemId) {
+    ... on SdkNumericProperty { position }
+    ... on SdkFormulaProperty { position }
+    ... on SdkMatrixProperty { position }
+    ... on SdkTextProperty { position }
+    ... on SdkDateProperty { position }
+    ... on SdkStatusProperty { position }
+  }
+}
+"""
+
 
 def _resolved_key(key: Optional[str], readable_id: Optional[str]) -> Optional[str]:
     """Return the key to send. `readable_id` still works and warns."""
@@ -682,6 +732,123 @@ class PropertiesClient:
 
         return property_data
 
+    def create_formula_property(
+        self,
+        *,
+        item_id: str,
+        name: str,
+        key: str,
+        formula_expression: str,
+        position: Optional[float] = None,
+    ) -> Dict[str, Any]:
+        """Create a formula property on a draft item. Poelis computes its value.
+
+        Args:
+            item_id: Draft item to create the property on.
+            name: Property name.
+            key: Property key, unique on the item.
+            formula_expression: Expression that refers to other properties by id as
+                ``@{property_id}``, for example ``"@{id1} * @{id2}"``. Each one must be a
+                numeric or formula property in the draft of the same workspace that you
+                can access. The expression needs at least one.
+            position: Optional position for ordering. Defaults to after the item's
+                other properties.
+
+        Returns:
+            Dict[str, Any]: Created property object from backend, with the computed value.
+
+        Raises:
+            NotFoundError: If the item doesn't exist.
+            UnauthorizedError: If permission denied.
+            InvalidInputError: If the expression or one of its references is not valid.
+            ClientError: For other rejected requests, such as a key that is already used.
+        """
+        if position is None:
+            position = self._next_position(item_id)
+        return self._write_formula(
+            _CREATE_FORMULA_MUTATION,
+            "createFormulaProperty",
+            {
+                "itemId": item_id,
+                "name": name,
+                "readableId": key,
+                "position": position,
+                "formulaExpression": formula_expression,
+            },
+        )
+
+    def update_formula_property(
+        self,
+        *,
+        id: str,  # noqa: A002
+        formula_expression: Optional[str] = None,
+        item_id: Optional[str] = None,
+        name: Optional[str] = None,
+        key: Optional[str] = None,
+        position: Optional[float] = None,
+        reason: Optional[str] = None,
+        description: Optional[str] = None,
+        changed_via: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        """Update a formula property. Poelis computes the value of a new expression.
+
+        Args:
+            id: Property ID (required).
+            formula_expression: New expression, with the same rules as in
+                `create_formula_property`. If it is rejected, the formula does not change.
+            item_id: Optional item ID to move property to.
+            name: Optional property name.
+            key: Optional new key.
+            position: Optional position for ordering.
+            reason: Change title. Required with description when the product requires both.
+            description: Change description. Required with reason when the product requires both.
+
+        Returns:
+            Dict[str, Any]: Updated property object from backend, with the computed value.
+
+        Raises:
+            NotFoundError: If property doesn't exist.
+            UnauthorizedError: If permission denied.
+            InvalidInputError: If the expression or one of its references is not valid.
+            ClientError: For other rejected requests, such as a missing change title.
+        """
+        variables = {
+            "id": id,
+            "itemId": item_id,
+            "name": name,
+            "readableId": key,
+            "position": position,
+            "formulaExpression": formula_expression,
+            "reason": reason,
+            "description": description,
+            "changedVia": changed_via,
+        }
+        return self._write_formula(
+            _UPDATE_FORMULA_MUTATION,
+            "updateFormulaProperty",
+            {field: value for field, value in variables.items() if value is not None},
+        )
+
+    def _write_formula(
+        self, mutation: str, field: str, variables: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        resp = self._t.graphql(query=mutation, variables=variables)
+        resp.raise_for_status()
+        payload = resp.json()
+        raise_for_errors(payload, write=True)
+        property_data = (payload.get("data") or {}).get(field)
+        if property_data is None:
+            raise RuntimeError(f"Unexpected response from the Poelis API: missing '{field}'")
+        return property_data
+
+    def _next_position(self, item_id: str) -> float:
+        """Return a position after the item's draft properties, spaced like the REST API."""
+        resp = self._t.graphql(query=_PROPERTY_POSITIONS_QUERY, variables={"itemId": item_id})
+        resp.raise_for_status()
+        payload = resp.json()
+        raise_for_errors(payload)
+        rows = (payload.get("data") or {}).get("sdkProperties") or []
+        return max((row["position"] for row in rows), default=0) + 1000
 
     @staticmethod
     def _convert_numeric_value(value: Any) -> str:

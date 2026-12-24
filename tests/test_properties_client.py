@@ -31,12 +31,19 @@ class _Transport(httpx.BaseTransport):
             key = "updateDateProperty"
         elif "updateStatusProperty" in query:
             key = "updateStatusProperty"
+        elif "createFormulaProperty" in query:
+            key = "createFormulaProperty"
+        elif "updateFormulaProperty" in query:
+            key = "updateFormulaProperty"
+        elif "sdkProperties" in query:
+            rows = [{"position": 3000}, {"position": 1000}]
+            return httpx.Response(200, json={"data": {"sdkProperties": rows}}, request=request)
         else:
             return httpx.Response(200, json={"data": {}}, request=request)
 
         return httpx.Response(
             200,
-            json={"data": {key: {"id": variables["id"], "value": variables.get("value")}}},
+            json={"data": {key: {"id": variables.get("id"), "value": variables.get("value")}}},
             request=request,
         )
 
@@ -95,3 +102,36 @@ def test_property_update_mutations_do_not_select_has_changes() -> None:
     c.properties.update_status_property(id="ps1", value="DONE", changed_via="PYTHON_SDK")
     assert len(t.queries) == 10
     assert all("hasChanges" not in query for query in t.queries)
+
+
+def test_create_formula_property_goes_after_the_other_properties() -> None:
+    t = _Transport()
+    c = client_with_transport(t)
+    c.properties.create_formula_property(
+        item_id="i1", name="Area", key="area", formula_expression="@{w} * @{l}"
+    )
+    assert t.variables[-1] == {
+        "itemId": "i1",
+        "name": "Area",
+        "readableId": "area",
+        "position": 4000,
+        "formulaExpression": "@{w} * @{l}",
+    }
+
+
+def test_create_formula_property_keeps_a_given_position() -> None:
+    t = _Transport()
+    c = client_with_transport(t)
+    c.properties.create_formula_property(
+        item_id="i1", name="Area", key="area", formula_expression="@{w} * 2", position=0
+    )
+    assert [v["position"] for v in t.variables] == [0]
+
+
+def test_update_formula_property_sends_only_what_changes() -> None:
+    t = _Transport()
+    c = client_with_transport(t)
+    c.properties.update_formula_property(id="pf1", formula_expression="@{w} * 3", key="area_2")
+    assert t.variables == [
+        {"id": "pf1", "formulaExpression": "@{w} * 3", "readableId": "area_2"}
+    ]
