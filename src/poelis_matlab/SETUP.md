@@ -24,7 +24,7 @@ You can either:
 - run:
 
 ```matlab
-matlab.addons.toolbox.installToolbox('PoelisToolbox-1.0.8.mltbx');
+matlab.addons.toolbox.installToolbox('PoelisToolbox-<version>.mltbx');
 ```
 
 ### 2. Create a Python Environment and Install `poelis-sdk`
@@ -86,7 +86,7 @@ When a new SDK or toolbox version is released, users usually need to update both
 Install the new `PoelisToolbox-<version>.mltbx` file in MATLAB.
 
 ```matlab
-matlab.addons.toolbox.installToolbox('PoelisToolbox-1.0.8.mltbx');
+matlab.addons.toolbox.installToolbox('PoelisToolbox-<version>.mltbx');
 ```
 
 If MATLAB asks you to restart after the toolbox update, do that first.

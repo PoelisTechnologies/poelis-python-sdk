@@ -8,7 +8,7 @@ Download the latest `.mltbx` release artifact, then install it in MATLAB:
 - Run:
 
 ```matlab
-matlab.addons.toolbox.installToolbox('PoelisToolbox-1.0.8.mltbx');
+matlab.addons.toolbox.installToolbox('PoelisToolbox-<version>.mltbx');
 ```
 
 If you are updating from an older toolbox version, install the new `.mltbx` first and then restart MATLAB if the Add-On manager prompts you to do so.
