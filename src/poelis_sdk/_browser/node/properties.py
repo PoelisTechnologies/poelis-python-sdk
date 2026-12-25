@@ -100,7 +100,6 @@ def _query_item_properties(
         version_number=version_number,
     )
     r = node._client._transport.graphql(query, variables)
-    r.raise_for_status()
     data = r.json()
     if "errors" in data:
         if use_sdk:

@@ -23,7 +23,6 @@ class SearchClient:
         )
         variables = {"ws": workspace_id, "filter": {"q": q} if q else None, "limit": int(limit), "offset": int(offset)}
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         hits = payload.get("data", {}).get("products", [])
@@ -44,7 +43,6 @@ class SearchClient:
             "offset": int(offset),
         }
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         hits = payload.get("data", {}).get("items", [])
@@ -71,7 +69,6 @@ class SearchClient:
             "sort": sort,
         }
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         data = payload.get("data", {}).get("searchProperties", {})

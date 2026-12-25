@@ -205,7 +205,6 @@ class PropertiesClient:
             variables["changedVia"] = changed_via
 
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
 
         raise_for_errors(payload, write=True)
@@ -326,7 +325,6 @@ class PropertiesClient:
             variables["changedVia"] = changed_via
 
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
 
         raise_for_errors(payload, write=True)
@@ -460,7 +458,6 @@ class PropertiesClient:
             variables["changedVia"] = changed_via
 
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
 
         raise_for_errors(payload, write=True)
@@ -579,7 +576,6 @@ class PropertiesClient:
             variables["changedVia"] = changed_via
 
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
 
         raise_for_errors(payload, write=True)
@@ -700,7 +696,6 @@ class PropertiesClient:
             variables["changedVia"] = changed_via
 
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
 
         raise_for_errors(payload, write=True)
@@ -812,7 +807,6 @@ class PropertiesClient:
         self, mutation: str, field: str, variables: Dict[str, Any]
     ) -> Dict[str, Any]:
         resp = self._t.graphql(query=mutation, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload, write=True)
         property_data = (payload.get("data") or {}).get(field)
@@ -823,7 +817,6 @@ class PropertiesClient:
     def _next_position(self, item_id: str) -> float:
         """Return a position after the item's draft properties, spaced like the REST API."""
         resp = self._t.graphql(query=_PROPERTY_POSITIONS_QUERY, variables={"itemId": item_id})
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         rows = (payload.get("data") or {}).get("sdkProperties") or []

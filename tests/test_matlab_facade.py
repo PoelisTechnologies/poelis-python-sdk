@@ -534,14 +534,6 @@ class _MockResponse:
         self.status_code = status_code
         self._json_data = json_data
 
-    def raise_for_status(self) -> None:
-        if 400 <= self.status_code < 600:
-            raise httpx.HTTPStatusError(
-                f"HTTP {self.status_code}",
-                request=httpx.Request("POST", "/v1/graphql"),
-                response=httpx.Response(self.status_code),
-            )
-
     def json(self) -> Dict[str, Any]:
         return self._json_data
 

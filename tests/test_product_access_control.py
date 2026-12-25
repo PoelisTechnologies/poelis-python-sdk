@@ -165,9 +165,6 @@ def test_get_user_accessible_resources_mock(monkeypatch: "MonkeyPatch") -> None:
         
         def json(self) -> dict[str, Any]:
             return self._json_data
-        
-        def raise_for_status(self) -> None:
-            pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
         call_args_list.append((query, variables))
@@ -203,9 +200,6 @@ def test_get_user_accessible_resources_error_handling(monkeypatch: "MonkeyPatch"
         
         def json(self) -> dict[str, Any]:
             return self._json_data
-        
-        def raise_for_status(self) -> None:
-            pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
         return MockResponse(mock_response_data)
@@ -229,9 +223,6 @@ def test_get_user_accessible_resources_malformed_response(monkeypatch: "MonkeyPa
         
         def json(self) -> dict[str, Any]:
             return self._json_data
-        
-        def raise_for_status(self) -> None:
-            pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
         return MockResponse(mock_response_data)
