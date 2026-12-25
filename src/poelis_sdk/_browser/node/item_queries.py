@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Optional
 
 from poelis_sdk._item_filter import parent_item_filter_id
 
@@ -73,3 +73,12 @@ def _node_parent_filter_id(node: "_Node") -> str:
         node_id=str(node._id),
         draft_item_id=getattr(node, "_draft_item_id", None),
     )
+
+
+def _product_id(node: "_Node") -> Optional[str]:
+    anc: Optional["_Node"] = node
+    while anc is not None:
+        if anc._level == "product":
+            return anc._id
+        anc = anc._parent
+    return None
