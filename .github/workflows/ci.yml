@@ -9,6 +9,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    env:
+      BACKEND_READ_TOKEN: ${{ secrets.REPO_READ_TOKEN }}
     strategy:
       matrix:
         python-version: ["3.11", "3.12", "3.13"]
@@ -29,6 +31,16 @@ jobs:
     - name: Install dependencies
       run: |
         uv sync --dev
+
+    # A pull request from a fork or from Dependabot gets no secrets. The schema test skips there.
+    - name: Fetch the backend GraphQL schema
+      if: env.BACKEND_READ_TOKEN != ''
+      env:
+        GH_TOKEN: ${{ env.BACKEND_READ_TOKEN }}
+      run: |
+        mkdir -p ../poelis-be-py
+        gh api "repos/PoelisTechnologies/poelis-be-py/contents/schema.graphql?ref=dev" \
+          -H "Accept: application/vnd.github.raw" > ../poelis-be-py/schema.graphql
 
     - name: Run linting with Ruff
       run: |

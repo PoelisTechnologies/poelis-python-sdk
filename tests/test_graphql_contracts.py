@@ -3,7 +3,7 @@ from __future__ import annotations
 import pytest
 
 from poelis_sdk._contract_audit import (
-    backend_repo_root,
+    backend_schema_file,
     collect_sdk_graphql_documents,
     validate_sdk_contracts,
 )
@@ -26,9 +26,8 @@ def test_contract_audit_collects_expected_documents() -> None:
 
 
 def test_sdk_graphql_documents_validate_against_backend_schema() -> None:
-    backend_root = backend_repo_root()
-    if not (backend_root / "src").exists():
-        pytest.skip(f"Backend repo not found at {backend_root}")
+    if not backend_schema_file().exists():
+        pytest.skip(f"Backend schema not found at {backend_schema_file()}")
 
     errors = validate_sdk_contracts()
     assert not errors, "\n".join(f"{error.label}: {error.message}" for error in errors)
