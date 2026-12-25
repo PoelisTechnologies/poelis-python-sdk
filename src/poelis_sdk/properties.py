@@ -504,7 +504,6 @@ class PropertiesClient:
         Raises:
             NotFoundError: If property doesn't exist.
             UnauthorizedError: If permission denied.
-            ValueError: If date format is invalid.
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
@@ -624,7 +623,6 @@ class PropertiesClient:
         Raises:
             NotFoundError: If property doesn't exist.
             UnauthorizedError: If permission denied.
-            ValueError: If status value is invalid.
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
@@ -834,13 +832,6 @@ class PropertiesClient:
     @staticmethod
     def _convert_numeric_value(value: Any) -> str:
         """NumericProperty: scalar or 1D array. MatrixProperty: 2D array."""
-        if isinstance(value, (list, tuple)):
-            if len(value) == 0:
-                value = []
-            elif isinstance(value[0], (list, tuple)):
-                value = [list(row) if isinstance(row, tuple) else row for row in value]
-            else:
-                value = list(value)
         return json.dumps(value)
 
     @staticmethod

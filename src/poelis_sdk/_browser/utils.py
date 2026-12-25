@@ -49,10 +49,6 @@ def _ambiguous_key_error(
     return AmbiguousKeyError(f"Key '{key}' matches {len(rows)} {kind} in {where}: {matches}.")
 
 
-def _is_visible_version_item(item: Mapping[str, Any]) -> bool:
-    return not bool(item.get("deleted"))
-
-
-def _is_visible_version_property(prop: Mapping[str, Any]) -> bool:
-    return not bool(prop.get("deleted"))
+def _is_visible_in_version(row: Mapping[str, Any]) -> bool:
+    return not bool(row.get("deleted"))
 

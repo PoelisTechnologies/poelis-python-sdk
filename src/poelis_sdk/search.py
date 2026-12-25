@@ -4,6 +4,7 @@ from typing import Any, Dict, Optional
 
 from ._transport import Transport
 from ._api_errors import raise_for_errors
+from ._item_filter import build_item_filter
 
 
 class SearchClient:
@@ -36,12 +37,12 @@ class SearchClient:
             "  items(productId: $pid, filter: $filter, limit: $limit, offset: $offset) { id name productId parentId position }\n"
             "}"
         )
-        filter_obj: Dict[str, Any] = {}
-        if q is not None:
-            filter_obj["q"] = q
-        if parent_item_id is not None:
-            filter_obj["parentItemId"] = parent_item_id
-        variables = {"pid": product_id, "filter": filter_obj if filter_obj else None, "limit": int(limit), "offset": int(offset)}
+        variables = {
+            "pid": product_id,
+            "filter": build_item_filter(q=q, parent_item_id=parent_item_id),
+            "limit": int(limit),
+            "offset": int(offset),
+        }
         resp = self._t.graphql(query=query, variables=variables)
         resp.raise_for_status()
         payload = resp.json()

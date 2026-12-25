@@ -611,12 +611,10 @@ class PropertyChangeTracker:
             
             baseline_path.parent.mkdir(parents=True, exist_ok=True)
             
-            filtered_baselines = self._baselines.copy()
-            
             with open(baseline_path, "w", encoding="utf-8") as f:
                 json.dump(
                     {
-                        "baselines": filtered_baselines,
+                        "baselines": self._baselines,
                         "accessed_items": self._accessed_items,
                         "accessed_properties": self._accessed_properties,
                         "last_updated": time.time(),

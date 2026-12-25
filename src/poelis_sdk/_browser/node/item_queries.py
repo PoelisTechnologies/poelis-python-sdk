@@ -4,7 +4,7 @@ from typing import TYPE_CHECKING, Any
 
 from poelis_sdk._item_filter import parent_item_filter_id
 
-from ..utils import _is_visible_version_item
+from ..utils import _is_visible_in_version
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..nodes import _Node
@@ -41,7 +41,7 @@ def _list_versioned_items(
         root_only=root_only,
         parent_item_id=parent_item_id,
     ):
-        if _is_visible_version_item(item):
+        if _is_visible_in_version(item):
             rows.append(item)
     return rows
 
