@@ -7,18 +7,14 @@ name: Review labels
 # - Merge Risk: one of five labels, from the "Risk: N/5" line of the latest AI review summary
 #   (the Cursor automation's comment review that carries the poelis-pr-review marker).
 #
-# Re-requests and closes listen on pull_request, which uses this file from the pull request's base branch,
-# and on pull_request_target, which uses the default branch's copy and also runs while a pull request has
-# merge conflicts (GitHub skips the other events then). It checks out no code. A sweep every three hours,
-# also from the default branch, resyncs every open pull request to catch reviews on conflicted ones.
-# Running twice for one event is harmless: the sync sets the same labels, one run after the other.
+# Re-requests and closes listen on pull_request, which GitHub skips while a pull request has merge
+# conflicts. GitHub blocks pull_request_target on a public repository, so a sweep every three hours
+# resyncs every open pull request to catch those. It checks out no code.
 
 on:
   pull_request_review:
     types: [submitted, dismissed]
   pull_request:
-    types: [review_requested, closed]
-  pull_request_target:
     types: [review_requested, closed]
   schedule:
     - cron: "17 */3 * * *"
