@@ -106,8 +106,6 @@ class _MockTransport(httpx.BaseTransport):
 
 
 def test_auth_header_and_pagination(monkeypatch: "MonkeyPatch") -> None:
-    client = PoelisClient(base_url="http://example.com", api_key="k")
-
     from poelis_sdk.client import Transport as _T
 
     mt = _MockTransport()
