@@ -1,6 +1,6 @@
 name: PR title
 
-# Pull requests are squashed, so the title becomes the commit on main. It has to be a conventional commit:
+# The title of a squashed pull request becomes the commit on main, so it has to be a conventional commit:
 # type(optional scope): description. It checks out no code.
 
 on:
@@ -9,10 +9,6 @@ on:
     types: [opened, reopened, edited, synchronize]
 
 permissions: {}
-
-concurrency:
-  group: pr-title-${{ github.event.pull_request.number }}
-  cancel-in-progress: true
 
 jobs:
   pr-title:
