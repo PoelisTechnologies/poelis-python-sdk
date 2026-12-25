@@ -234,27 +234,13 @@ class _PropWrapper:
         if isinstance(value, list):
             return [self._parse_nested_value(item) for item in value]
         elif isinstance(value, str):
-            if self._looks_like_number(value):
-                try:
-                    parsed = float(value)
-                    return int(parsed) if parsed.is_integer() else parsed
-                except (ValueError, TypeError):
-                    return value
-            return value
+            try:
+                parsed = float(value)
+            except ValueError:
+                return value
+            return int(parsed) if parsed.is_integer() else parsed
         else:
             return value
-
-    def _looks_like_number(self, value: str) -> bool:
-        if not isinstance(value, str):
-            return False
-        value = value.strip()
-        if not value:
-            return False
-        try:
-            float(value)
-            return True
-        except ValueError:
-            return False
 
     def change_property(
         self,

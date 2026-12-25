@@ -79,22 +79,7 @@ class _Node:
         return self._name
 
     def __dir__(self) -> List[str]:  # pragma: no cover - notebook UX
-        if self._is_children_cache_stale():
-            self._load_children()
-        keys = list(self._children_cache.keys())
-        if self._level == "item":
-            keys.extend(list(self._props_key_map().keys()))
-            keys.extend(["list_items", "list_properties", "get_property"])
-        elif self._level == "product":
-            keys.extend(["list_items", "list_product_versions", "baseline", "draft", "get_version"])
-            keys.extend(self._get_version_names())
-        elif self._level == "version":
-            keys.extend(["list_items"])
-        elif self._level == "workspace":
-            keys.append("list_products")
-        elif self._level == "root":
-            keys.append("list_workspaces")
-        return sorted(set(keys))
+        return self._suggest()
 
     def _refresh(self) -> "_Node":
         return node_refresh(self)

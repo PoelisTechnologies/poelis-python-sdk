@@ -7,7 +7,7 @@ from poelis_sdk._api_errors import raise_for_errors
 from poelis_sdk.exceptions import HTTPError, NetworkError, PropertyLookupError
 
 from ..props import _PropWrapper
-from ..utils import _ambiguous_key_error, _assign_keys, _is_visible_version_property
+from ..utils import _ambiguous_key_error, _assign_keys, _is_visible_in_version
 
 if TYPE_CHECKING:  # pragma: no cover
     from ..nodes import _Node
@@ -24,7 +24,7 @@ def _filter_visible_version_properties(
 
     if version_number is None:
         return props
-    return [prop for prop in props if _is_visible_version_property(prop)]
+    return [prop for prop in props if _is_visible_in_version(prop)]
 
 
 def _sdk_properties_enabled(node: "_Node") -> bool:
