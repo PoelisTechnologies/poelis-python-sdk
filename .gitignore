@@ -220,3 +220,6 @@ tmp/
 !/.github/
 !/.github/workflows/
 !/.github/workflows/*.yml
+# Runtime files the SDK writes for change detection
+.poelis/
+poelis_changes.log
