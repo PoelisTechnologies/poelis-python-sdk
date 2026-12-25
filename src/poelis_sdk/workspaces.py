@@ -25,7 +25,6 @@ class WorkspacesClient:
             "}"
         )
         resp = self._t.graphql(query=query, variables={"limit": int(limit), "offset": int(offset)})
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         
@@ -39,7 +38,6 @@ class WorkspacesClient:
             "}"
         )
         resp = self._t.graphql(query=query, variables={"id": workspace_id})
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         
@@ -83,7 +81,6 @@ class WorkspacesClient:
             "}"
         )
         resp = self._t.graphql(query=query, variables={"userId": user_id})
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
         

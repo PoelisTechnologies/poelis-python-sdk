@@ -71,7 +71,6 @@ class VersionsClient:
             "offset": int(offset),
         }
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
 

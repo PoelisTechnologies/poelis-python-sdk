@@ -48,7 +48,6 @@ class ProductsClient:
         )
         variables: dict = {"ws": workspace_id, "filter": {"q": q} if q else None, "limit": int(limit), "offset": int(offset)}
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
 
@@ -85,7 +84,6 @@ class ProductsClient:
         )
         variables = {"pid": product_id}
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
 
@@ -126,7 +124,6 @@ class ProductsClient:
         )
         variables = {"productId": product_id, "versionNumber": int(version_number)}
         resp = self._t.graphql(query=query, variables=variables)
-        resp.raise_for_status()
         payload = resp.json()
         raise_for_errors(payload)
 
