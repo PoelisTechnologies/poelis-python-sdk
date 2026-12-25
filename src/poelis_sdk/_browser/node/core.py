@@ -1,9 +1,3 @@
-"""Core `_Node` implementation for the Browser DSL (internal).
-
-This file contains the `_Node` class and delegates large method bodies to
-helper modules in this package.
-"""
-
 from __future__ import annotations
 
 import warnings
@@ -102,7 +96,6 @@ class _Node:
             keys.append("list_workspaces")
         return sorted(set(keys))
 
-    # --- cache helpers ---
     def _refresh(self) -> "_Node":
         return node_refresh(self)
 
@@ -112,7 +105,6 @@ class _Node:
     def _is_props_cache_stale(self) -> bool:
         return is_props_cache_stale(self)
 
-    # --- list helpers ---
     def _list_workspaces(self) -> "_NodeList":
         return list_workspaces(self)
 
@@ -125,7 +117,6 @@ class _Node:
     def _list_properties(self) -> "_NodeList":
         return list_properties(self)
 
-    # --- version helpers ---
     def _get_version_names(self) -> List[str]:
         return get_version_names(self)
 
@@ -146,7 +137,6 @@ class _Node:
             self._version_nodes[version_number] = node
         return node
 
-    # --- properties ---
     def _properties(self) -> List[Dict[str, Any]]:
         return properties(self)
 
@@ -177,7 +167,6 @@ class _Node:
     def _load_children(self) -> None:
         load_children(self)
 
-    # --- navigation helpers (kept inline; still sizable but behavior-critical) ---
     def _names(self) -> List[str]:
         if self._is_children_cache_stale():
             self._load_children()
@@ -230,13 +219,11 @@ class _Node:
         raise KeyError(key)
 
     def __getattr__(self, attr: str) -> Any:
-        # No public properties/id/name/refresh
         if attr == "props":
             if self._level != "item":
                 raise AttributeError("props")
             return _PropsNode(self)
 
-        # Version pseudo-children for product nodes (e.g., v4, draft, baseline)
         if self._level == "product":
             if attr == "draft":
                 return self._version_node(None)
@@ -245,7 +232,6 @@ class _Node:
                     # None (no versions yet) falls back to the draft
                     return self._version_node(_resolve_baseline_version_number(self))
                 except Exception:
-                    # On error, fall back to draft
                     return self._version_node(None)
             elif attr.startswith("v") and attr[1:].isdigit():
                 version_number = int(attr[1:])
@@ -259,7 +245,6 @@ class _Node:
                             f"Available versions: {', '.join(f'v{v}' for v in sorted(available_versions)) if available_versions else 'none'}"
                         )
                 except Exception as e:
-                    # If it's already an AttributeError, re-raise it
                     if isinstance(e, AttributeError):
                         raise
                     # For other errors (e.g., network issues), still create the node
@@ -382,7 +367,4 @@ class _Node:
                 pass
 
         raise AttributeError(attr)
-
-
-
 

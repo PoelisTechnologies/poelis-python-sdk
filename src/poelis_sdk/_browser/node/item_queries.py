@@ -1,5 +1,3 @@
-"""Item query helpers for the Browser layer (internal)."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -69,7 +67,6 @@ def _direct_child_rows(
 
 
 def _node_parent_filter_id(node: "_Node") -> str:
-    """ItemFilter.parentItemId for a browser node."""
     if node._version_number is not None:
         return str(node._id)
     return parent_item_filter_id(

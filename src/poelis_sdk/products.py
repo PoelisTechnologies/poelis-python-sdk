@@ -9,15 +9,9 @@ from ._api_errors import raise_for_errors
 if TYPE_CHECKING:
     from .workspaces import WorkspacesClient
 
-"""Products resource client."""
-
 
 class ProductsClient:
-    """Client for product resources."""
-
     def __init__(self, transport: Transport, workspaces_client: Optional["WorkspacesClient"] = None) -> None:
-        """Initialize with shared transport and optional workspaces client."""
-
         self._t = transport
         self._workspaces_client = workspaces_client
 
@@ -172,5 +166,4 @@ class ProductsClient:
             workspace_id = workspace['id']
             for product in self.iter_all_by_workspace(workspace_id=workspace_id, q=q, page_size=page_size):
                 yield product
-
 

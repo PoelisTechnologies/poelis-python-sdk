@@ -1,5 +1,3 @@
-"""Product version list caching for Browser `_Node` (internal)."""
-
 from __future__ import annotations
 
 import time
@@ -10,7 +8,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def _get_product_versions(node: "_Node") -> list[Any]:
-    """Return cached product versions for a product node."""
     if node._level != "product":
         return []
 
@@ -27,7 +24,6 @@ def _get_product_versions(node: "_Node") -> list[Any]:
 
 
 def _resolve_baseline_version_number(node: "_Node") -> int | None:
-    """Resolve baseline/latest version number without redundant network calls."""
     if node._level != "product":
         return None
 

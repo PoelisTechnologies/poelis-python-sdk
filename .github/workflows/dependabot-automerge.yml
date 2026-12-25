@@ -1,7 +1,6 @@
 name: Dependabot auto-merge
 
-# Squash-merges Dependabot minor and patch updates into main once the required checks pass.
-# Major updates (including Syncfusion majors, which need a new license key) stay for a person.
+# Squash-merges Dependabot minor and patch updates into main once the required checks pass; majors stay for a person.
 
 on:
   pull_request:

@@ -1,5 +1,3 @@
-"""List helper methods for Browser `_Node` (internal)."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Optional
@@ -12,7 +10,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def list_workspaces(node: "_Node") -> "_NodeList":
-    """Return workspaces at root as a list-like object with `.names`."""
     if node._level != "root":
         return _NodeList([], [])
     if node._is_children_cache_stale():
@@ -23,7 +20,6 @@ def list_workspaces(node: "_Node") -> "_NodeList":
 
 
 def list_products(node: "_Node") -> "_NodeList":
-    """Return products at workspace level as a list-like object with `.names`."""
     if node._level != "workspace":
         return _NodeList([], [])
     if node._is_children_cache_stale():
@@ -34,7 +30,6 @@ def list_products(node: "_Node") -> "_NodeList":
 
 
 def list_items(node: "_Node") -> "_NodeList":
-    """Return items at product/item/version level as a list-like object with `.names`."""
     if node._level not in ("product", "item", "version"):
         return _NodeList([], [])
 
@@ -53,7 +48,6 @@ def list_items(node: "_Node") -> "_NodeList":
 
 
 def list_properties(node: "_Node") -> "_NodeList":
-    """Return item properties as a list-like object with `.names`."""
     if node._level != "item":
         return _NodeList([], [])
     props = node._properties()
@@ -64,7 +58,4 @@ def list_properties(node: "_Node") -> "_NodeList":
         names.append(str(display))
         wrappers.append(_PropWrapper(pr, client=node._client))
     return _NodeList(wrappers, names)
-
-
-
 

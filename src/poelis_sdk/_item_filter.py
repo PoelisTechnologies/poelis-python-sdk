@@ -10,7 +10,6 @@ def build_item_filter(
     parent_item_id: str | None = None,
     include_deleted: bool | None = None,
 ) -> dict[str, Any] | None:
-    """Build a GraphQL ItemFilter object, omitting unset fields."""
     filt: dict[str, Any] = {}
     if q is not None:
         filt["q"] = q

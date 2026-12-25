@@ -1,5 +1,3 @@
-"""Property wrappers and property list nodes for the Browser DSL (internal)."""
-
 from __future__ import annotations
 
 import time
@@ -18,11 +16,7 @@ _FORMULA_VALUE_ERROR = (
 
 
 class _PropsNode:
-    """Pseudo-node that exposes item properties as child attributes by display name.
-
-    Usage: item.props.<Property_Name> or item.props["Property Name"].
-    Returns the raw property dictionaries from GraphQL.
-    """
+    """Pseudo-node that exposes item properties as child attributes by display name. Usage: item.props.<Property_Name> or item.props["Property Name"]."""
 
     def __init__(self, item_node: "_Node") -> None:
         self._item = item_node
@@ -30,13 +24,12 @@ class _PropsNode:
         self._ambiguous: Dict[str, List[Dict[str, Any]]] = {}
         self._names: List[str] = []
         self._loaded_at: Optional[float] = None
-        self._cache_ttl: float = item_node._cache_ttl  # Inherit cache TTL from parent node
+        self._cache_ttl: float = item_node._cache_ttl
 
     def __repr__(self) -> str:  # pragma: no cover - notebook UX
         return f"<props of {self._item.name or self._item.id}>"
 
     def _ensure_loaded(self) -> None:
-        # Performance optimization: only load if cache is stale or empty
         if self._children_cache and self._loaded_at is not None:
             if time.time() - self._loaded_at <= self._cache_ttl:
                 return
@@ -59,7 +52,6 @@ class _PropsNode:
         self._ensure_loaded()
         return sorted(list(self._children_cache.keys()))
 
-    # names() removed; use item.list_properties().names instead
 
     def __getattr__(self, attr: str) -> Any:
         self._ensure_loaded()
@@ -81,10 +73,9 @@ class _PropsNode:
                             prop_id = getattr(prop_wrapper, "_raw", {}).get("id")
                             change_tracker.record_accessed_property(property_path, prop_name, prop_id)
                 except Exception:
-                    pass  # Silently ignore tracking errors
+                    pass
             return prop_wrapper
 
-        # Check if property was previously accessed (deletion detection)
         if self._item._client is not None:
             try:
                 change_tracker = getattr(self._item._client, "_change_tracker", None)
@@ -93,7 +84,7 @@ class _PropsNode:
                     if property_path:
                         change_tracker.warn_if_deleted(property_path=property_path)
             except Exception:
-                pass  # Silently ignore tracking errors
+                pass
 
         raise AttributeError(attr)
 
@@ -102,7 +93,6 @@ class _PropsNode:
         self._raise_if_ambiguous(key)
         if key in self._children_cache:
             return self._children_cache[key]
-        # match by display name
         for safe, data in self._children_cache.items():
             try:
                 raw = getattr(data, "_raw", {})
@@ -147,36 +137,20 @@ class _NodeList:
 
 
 class _PropWrapper:
-    """Lightweight accessor for a property dict, exposing `.value` and `.raw`.
-
-    Normalizes different property result shapes (union vs search) into `.value`.
-    """
+    """Lightweight accessor for a property dict. Normalizes different property result shapes (union vs search) into `.value`."""
 
     def __init__(self, prop: Dict[str, Any], client: Any = None) -> None:
-        """Initialize property wrapper.
-
-        Args:
-            prop: Property dictionary from GraphQL.
-            client: Optional PoelisClient instance for change tracking.
-        """
         self._raw = prop
         self._client = client
 
     def _get_property_value(self) -> Any:
-        """Extract and parse the property value from raw data.
-
-        Returns:
-            Any: The parsed property value.
-        """
         p = self._raw
-        # Use parsedValue if available and not None (new backend feature)
         if "parsedValue" in p:
             parsed_val = p.get("parsedValue")
             if parsed_val is not None:
                 # Recursively parse arrays/matrices that might contain string numbers
                 return self._parse_nested_value(parsed_val)
-        # Fallback to legacy parsing logic for backward compatibility
-        # searchProperties shape
+        # Legacy fallback: searchProperties shape
         if "numericValue" in p and p.get("numericValue") is not None:
             return p["numericValue"]
         if "textValue" in p and p.get("textValue") is not None:
@@ -191,7 +165,6 @@ class _PropWrapper:
                 return (integer_part or 0) * (10 ** int(exponent))
             except Exception:
                 return integer_part
-        # If parsedValue was None or missing, try to parse the raw value for numeric/formula/matrix
         if "value" in p:
             raw_value = p.get("value")
             property_type = (p.get("__typename") or p.get("propertyType") or "").lower()
@@ -200,12 +173,9 @@ class _PropWrapper:
                 return None  # invalid formula or missing value
             if isinstance(raw_value, str) and is_numeric:
                 try:
-                    # Try to parse as float first (handles decimals), then int
                     parsed = float(raw_value)
-                    # Return int if it's a whole number, otherwise float
                     return int(parsed) if parsed.is_integer() else parsed
                 except (ValueError, TypeError):
-                    # If parsing fails, return the raw string
                     return raw_value
             return raw_value
         return None
@@ -219,9 +189,6 @@ class _PropWrapper:
         """
         current_value = self._get_property_value()
 
-        # Check for backend-side changes if client is available and change
-        # detection is enabled. This compares the current value to the
-        # persisted baseline across runs.
         if self._client is not None:
             try:
                 change_tracker = getattr(self._client, "_change_tracker", None)
@@ -231,10 +198,8 @@ class _PropWrapper:
                     if self._raw.get("productVersionNumber") is not None:
                         return current_value
 
-                    # Get property ID for tracking
                     property_id = self._raw.get("id")
                     if property_id:
-                        # Get property name for warning message
                         prop_name = (
                             self._raw.get("readableId")
                             or self._raw.get("name")
@@ -266,11 +231,9 @@ class _PropWrapper:
         )
 
     def _parse_nested_value(self, value: Any) -> Any:
-        """Recursively parse nested lists/arrays that might contain string numbers."""
         if isinstance(value, list):
             return [self._parse_nested_value(item) for item in value]
         elif isinstance(value, str):
-            # Try to parse string as number if it looks numeric
             if self._looks_like_number(value):
                 try:
                     parsed = float(value)
@@ -279,18 +242,14 @@ class _PropWrapper:
                     return value
             return value
         else:
-            # Already a number or other type, return as-is
             return value
 
     def _looks_like_number(self, value: str) -> bool:
-        """Check if a string value looks like a numeric value."""
         if not isinstance(value, str):
             return False
         value = value.strip()
         if not value:
             return False
-        # Allow optional leading sign, digits, optional decimal point, optional exponent
-        # This matches patterns like: "123", "-45.67", "1.23e-4", "+100"
         try:
             float(value)
             return True
@@ -338,19 +297,16 @@ class _PropWrapper:
         Example:
             >>> item.prop.change_property(123.45, title='Updated mass', description='Changed mass value')
         """
-        # Check if property is draft (only draft properties can be updated)
         if self._raw.get("productVersionNumber") is not None:
             raise ValueError(
                 "Cannot update versioned property. Only draft properties can be updated. "
                 "Use product.draft.get_property() to access the draft version."
             )
 
-        # Get property ID
         property_id = self._raw.get("id")
         if not property_id:
             raise RuntimeError("Property ID not found in property data")
 
-        # Get PropertiesClient from client
         if self._client is None:
             raise RuntimeError("Client not available. Cannot update property without client connection.")
 
@@ -361,18 +317,14 @@ class _PropWrapper:
         if self._raw.get("formulaExpression") is not None or self._raw.get("formulaDependencies"):
             raise ValueError(_FORMULA_VALUE_ERROR)
 
-        # Determine property type from _raw data
         property_type = self._get_property_type()
         if property_type == "formula":
             raise ValueError(_FORMULA_VALUE_ERROR)
-        # Build mutation parameters
         mutation_params: Dict[str, Any] = {"id": property_id}
 
-        # Convert value based on property type
         converted_value = self._convert_value_for_mutation(value, property_type)
         mutation_params["value"] = converted_value
 
-        # Add reason (from title) and description if provided
         if title is not None:
             mutation_params["reason"] = title
         if description is not None:
@@ -382,7 +334,6 @@ class _PropWrapper:
         if changed_via is not None:
             mutation_params["changed_via"] = changed_via
 
-        # Call appropriate mutation based on property type
         try:
             if property_type == "numeric":
                 updated_property = properties_client.update_numeric_property(**mutation_params)
@@ -397,24 +348,20 @@ class _PropWrapper:
             else:
                 raise RuntimeError(f"Unknown property type: {property_type}")
 
-            # Update _raw with response from backend
             self._raw.update(updated_property)
 
-            # Update change tracking baseline after successful write
             if self._client is not None:
                 try:
                     change_tracker = getattr(self._client, "_change_tracker", None)
                     if change_tracker is not None and change_tracker.is_enabled():
                         property_id = self._raw.get("id")
                         if property_id:
-                            # Update baseline with new value
                             new_value = self._get_property_value()
                             change_tracker.record_accessed_property(
                                 property_path=None,  # Path not needed for baseline update
                                 property_name=self._raw.get("readableId") or self._raw.get("name") or property_id,
                                 property_id=property_id,
                             )
-                            # Update baseline directly
                             if hasattr(change_tracker, "_baselines"):
                                 change_tracker._baselines[property_id] = {
                                     "value": new_value,
@@ -422,26 +369,14 @@ class _PropWrapper:
                                     "updated_by": self._raw.get("updatedBy"),
                                 }
                 except Exception:
-                    # Silently ignore tracking errors
                     pass
 
         except (PoelisError, ValueError, RuntimeError):
-            # Re-raise these exceptions as-is
             raise
         except Exception as e:
-            # Wrap unexpected errors
             raise RuntimeError(f"Failed to update property: {str(e)}") from e
 
     def _get_property_type(self) -> str:
-        """Determine property type from _raw data.
-
-        Returns:
-            str: Property type ('numeric', 'text', 'date', 'status', 'formula', 'matrix').
-
-        Raises:
-            RuntimeError: If property type cannot be determined.
-        """
-        # Try __typename first (from GraphQL union types)
         typename = self._raw.get("__typename", "").lower()
         if "numeric" in typename:
             return "numeric"
@@ -456,7 +391,6 @@ class _PropWrapper:
         elif "status" in typename:
             return "status"
 
-        # Try propertyType field
         prop_type = self._raw.get("propertyType", "").lower()
         if prop_type in ("numeric", "numericproperty"):
             return "numeric"
@@ -471,7 +405,6 @@ class _PropWrapper:
         elif prop_type in ("status", "statusproperty"):
             return "status"
 
-        # Try type field
         type_field = self._raw.get("type", "").lower()
         if type_field in ("numeric", "text", "date", "status", "formula", "matrix"):
             return type_field
@@ -479,39 +412,23 @@ class _PropWrapper:
         raise RuntimeError(f"Could not determine property type from property data: {self._raw}")
 
     def _convert_value_for_mutation(self, value: Any, property_type: str) -> str:
-        """Convert a value to the format expected by GraphQL mutations.
-
-        Args:
-            value: Value to convert.
-            property_type: Property type ('numeric', 'text', 'date', 'status').
-
-        Returns:
-            str: Converted value as string.
-
-        Raises:
-            ValueError: If value format is invalid.
-        """
         from ..properties import PropertiesClient
 
         if property_type == "numeric":
-            # Convert to JSON string (handles numbers, arrays, matrices)
             return PropertiesClient._convert_numeric_value(value)
         elif property_type == "formula":
             raise ValueError(_FORMULA_VALUE_ERROR)
         elif property_type == "matrix":
             return PropertiesClient._convert_numeric_value(value)
         elif property_type == "text":
-            # Text values are passed as strings directly
             if not isinstance(value, str):
                 return str(value)
             return value
         elif property_type == "date":
-            # Validate and return ISO 8601 date format
             if not isinstance(value, str):
                 raise ValueError("Date value must be a string in ISO 8601 format: YYYY-MM-DD")
             return PropertiesClient._validate_date_format(value)
         elif property_type == "status":
-            # Validate status enum
             if not isinstance(value, str):
                 raise ValueError("Status value must be a string: DRAFT, UNDER_REVIEW, or DONE")
             return PropertiesClient._validate_status_value(value)
@@ -564,7 +481,6 @@ class _PropWrapper:
         return str(n) if n is not None else None
 
     def __dir__(self) -> List[str]:  # pragma: no cover - notebook UX
-        # Expose only the minimal attributes for browsing
         return ["id", "value", "category", "unit", "change_property"]
 
     def __repr__(self) -> str:  # pragma: no cover - notebook UX

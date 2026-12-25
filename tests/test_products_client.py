@@ -1,5 +1,3 @@
-"""Tests for ProductsClient list and version queries."""
-
 from __future__ import annotations
 
 import json
@@ -87,10 +85,7 @@ def test_list_product_versions_parses_versions() -> None:
 
 
 def test_models_expose_readable_id_as_key() -> None:
-    """`key` is the name the app shows for the readable ID.
-
-    Reading the old name warns. Reading `key` does not.
-    """
+    """`key` is the name the app shows for the readable ID."""
     from poelis_sdk.models import Product, WorkspaceWithProducts
 
     product = Product(id="p1", name="Drone", readableId="drone")

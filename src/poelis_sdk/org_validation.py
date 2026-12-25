@@ -1,9 +1,3 @@
-"""Organization context helpers for the Poelis SDK.
-
-Organization scoping is derived server-side from the API key. This module
-only formats a short context string for browser/notebook UX.
-"""
-
 from __future__ import annotations
 
 from typing import Optional

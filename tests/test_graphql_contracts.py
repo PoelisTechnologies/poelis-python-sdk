@@ -10,7 +10,6 @@ from poelis_sdk._contract_audit import (
 
 
 def test_contract_audit_collects_expected_documents() -> None:
-    """Ensure the audit exercises the split property mutations and browser reads."""
     documents = collect_sdk_graphql_documents()
     queries = [document.query for document in documents]
 
@@ -27,7 +26,6 @@ def test_contract_audit_collects_expected_documents() -> None:
 
 
 def test_sdk_graphql_documents_validate_against_backend_schema() -> None:
-    """All SDK-emitted GraphQL documents should remain valid against the backend schema."""
     backend_root = backend_repo_root()
     if not (backend_root / "src").exists():
         pytest.skip(f"Backend repo not found at {backend_root}")

@@ -1,5 +1,3 @@
-"""Property loading logic for Browser `_Node` (internal)."""
-
 from __future__ import annotations
 
 import time
@@ -23,7 +21,6 @@ def _filter_visible_version_properties(
     props: List[Dict[str, Any]],
     version_number: Optional[int],
 ) -> List[Dict[str, Any]]:
-    """Hide deleted properties only for versioned browser reads."""
 
     if version_number is None:
         return props
@@ -45,7 +42,6 @@ def _item_properties_gql(
     product_id: str | None,
     version_number: int | None,
 ) -> tuple[str, dict[str, Any], str]:
-    """Build a properties GraphQL query shared by list and single-item fetch."""
     query_name = "sdkProperties" if use_sdk else "properties"
     prefix = "Sdk" if use_sdk else ""
     updated = " updatedAt updatedBy" if use_sdk else ""
@@ -123,7 +119,6 @@ def _query_item_properties(
 
 
 def properties(node: "_Node") -> List[Dict[str, Any]]:
-    """Return cached properties for an item node."""
     if not node._is_props_cache_stale():
         return node._props_cache or []
     if node._level != "item":
@@ -153,7 +148,6 @@ def properties(node: "_Node") -> List[Dict[str, Any]]:
 
 
 def props_key_map(node: "_Node") -> Dict[str, Dict[str, Any]]:
-    """Map safe keys to property wrappers for item-level attribute access."""
     out: Dict[str, Dict[str, Any]] = {}
     if node._level != "item":
         return out
@@ -165,15 +159,6 @@ def props_key_map(node: "_Node") -> Dict[str, Dict[str, Any]]:
 
 
 def get_property(node: "_Node", key: str) -> "_PropWrapper":
-    """Get a property by its key from an item context.
-
-    Implementation moved from `src/poelis_sdk/_browser/node_properties.py` (legacy)
-    to fully consolidate node property logic under `src/poelis_sdk/_browser/node/`.
-
-    Note: get_property() is only available on item nodes. For product or version nodes,
-    navigate to an item first, e.g., product.baseline.<item>.get_property() or
-    version.<item>.get_property().
-    """
     if node._level == "product":
         raise AttributeError(
             "get_property() is not available on product nodes. "
@@ -195,10 +180,6 @@ def get_property_from_item_tree(
     *,
     search_descendants: bool = True,
 ) -> "_PropWrapper":
-    """Search for a property starting from an item node.
-
-    When ``search_descendants`` is False, only the given item is queried (no subtree walk).
-    """
     anc = node
     while anc is not None and anc._level != "product":
         anc = anc._parent  # type: ignore[assignment]

@@ -8,12 +8,6 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-"""Property change tracking for Poelis SDK.
-
-This module provides utilities to track property values and warn users
-when values change between script/notebook runs.
-"""
-
 
 class PropertyValueChangedWarning(UserWarning):
     """Warning emitted when a property value has changed since first access."""
@@ -58,15 +52,12 @@ class PropertyChangeTracker:
         # Key: property_id, Value: {value, name, first_accessed_at, updated_at, updated_by}
         self._baselines: Dict[str, Dict[str, Any]] = {}
         self._accessed_items: Dict[str, Dict[str, Any]] = {}
-        # Key: item_path (e.g., "workspace.product.item"), Value: {name, first_accessed_at, item_id}
         self._accessed_properties: Dict[str, Dict[str, Any]] = {}
-        # Key: property_path (e.g., "workspace.product.item.property"), Value: {name, property_id, first_accessed_at}
         self._baseline_file: Optional[str] = baseline_file
         self._log_file: Optional[str] = log_file
         self._changes_this_session: List[Dict[str, Any]] = []
         self._deletions_this_session: List[Dict[str, Any]] = []
         
-        # Load baselines from file if it exists
         if self._baseline_file and os.path.exists(self._baseline_file):
             self._load_baselines()
 
@@ -75,27 +66,18 @@ class PropertyChangeTracker:
         self._warn_on_first_write = False
 
     def is_enabled(self) -> bool:
-        """Check if change detection is enabled.
-
-        Returns:
-            bool: True if change detection is enabled, False otherwise.
-        """
         return self._enabled
 
     def enable(self) -> None:
-        """Enable change detection."""
         self._enabled = True
 
     def disable(self) -> None:
-        """Disable change detection."""
         self._enabled = False
 
     def clear_baselines(self) -> None:
-        """Clear all recorded baseline values."""
         self._baselines.clear()
         self._accessed_items.clear()
         self._accessed_properties.clear()
-        # Also delete the baseline file if it exists
         if self._baseline_file:
             baseline_path = Path(self._baseline_file)
             if not baseline_path.is_absolute():
@@ -104,7 +86,7 @@ class PropertyChangeTracker:
                 try:
                     baseline_path.unlink()
                 except Exception:
-                    pass  # Silently ignore errors
+                    pass
 
     def record_baseline(
         self,
@@ -136,7 +118,6 @@ class PropertyChangeTracker:
                 "updated_at": updated_at,
                 "updated_by": updated_by,
             }
-            # Save baselines to file if persistent storage is enabled
             if self._baseline_file:
                 self._save_baselines()
 
@@ -166,7 +147,6 @@ class PropertyChangeTracker:
             return None
 
         if property_id not in self._baselines:
-            # First access - record as baseline
             self.record_baseline(property_id, current_value, name, updated_at, updated_by)
             return None
 
@@ -175,7 +155,6 @@ class PropertyChangeTracker:
         normalized_baseline = baseline["value"]
 
         if not self._values_equal(normalized_current, normalized_baseline):
-            # Value has changed
             first_accessed_at = baseline["first_accessed_at"]
             time_since = time.time() - first_accessed_at
             change_info = {
@@ -186,14 +165,12 @@ class PropertyChangeTracker:
                 "first_accessed_at": first_accessed_at,
                 "time_since_first_access": time_since,
                 "detected_at": time.time(),
-                "updated_at": updated_at,  # When it was changed in webapp
-                "updated_by": updated_by,  # Who changed it
+                "updated_at": updated_at,
+                "updated_by": updated_by,
             }
-            # Record change for logging
             self._changes_this_session.append(change_info)
-            # Update baseline to new value for next run comparison
             self._baselines[property_id]["value"] = normalized_current
-            self._baselines[property_id]["first_accessed_at"] = time.time()  # Reset timestamp
+            self._baselines[property_id]["first_accessed_at"] = time.time()
             self._baselines[property_id]["updated_at"] = updated_at
             self._baselines[property_id]["updated_by"] = updated_by
             if self._baseline_file:
@@ -221,70 +198,34 @@ class PropertyChangeTracker:
         return latest_changes
 
     def _normalize_value(self, value: Any) -> Any:
-        """Normalize a value for comparison.
-
-        Handles type conversions that should be considered equal (e.g., int vs float).
-
-        Args:
-            value: The value to normalize.
-
-        Returns:
-            Any: Normalized value.
-        """
-        # Handle None
         if value is None:
             return None
 
-        # Handle numeric types - convert to float for comparison
         if isinstance(value, (int, float)):
             return float(value)
 
-        # Handle lists/arrays - normalize recursively
         if isinstance(value, list):
             return [self._normalize_value(item) for item in value]
 
-        # For other types (strings, etc.), return as-is
         return value
 
     def _values_equal(self, value1: Any, value2: Any) -> bool:
-        """Check if two normalized values are equal.
-
-        Args:
-            value1: First value to compare.
-            value2: Second value to compare.
-
-        Returns:
-            bool: True if values are equal, False otherwise.
-        """
-        # Handle None
         if value1 is None and value2 is None:
             return True
         if value1 is None or value2 is None:
             return False
 
-        # Handle lists/arrays
         if isinstance(value1, list) and isinstance(value2, list):
             if len(value1) != len(value2):
                 return False
             return all(self._values_equal(v1, v2) for v1, v2 in zip(value1, value2))
 
-        # For numeric types, use approximate equality for floats
         if isinstance(value1, float) and isinstance(value2, float):
-            # Use a small epsilon for float comparison
             return abs(value1 - value2) < 1e-10
 
-        # For other types, use standard equality
         return value1 == value2
 
     def _format_time_delta(self, seconds: float) -> str:
-        """Format a time delta in a human-readable way.
-
-        Args:
-            seconds: Time delta in seconds.
-
-        Returns:
-            str: Human-readable time delta (e.g., "2 days ago", "3 hours ago").
-        """
         if seconds < 60:
             return f"{int(seconds)} seconds ago"
         elif seconds < 3600:
@@ -319,17 +260,14 @@ class PropertyChangeTracker:
 
         change_info = self.check_changed(property_id, current_value, name, updated_at, updated_by)
         if change_info:
-            # Format warning message with update info
             message_parts = [
                 f"Property '{change_info['name']}' changed: "
                 f"{change_info['old_value']} → {change_info['new_value']}"
             ]
             
-            # Add updated_by and updated_at if available
             if change_info.get("updated_by"):
                 message_parts.append(f"(updated by {change_info['updated_by']}")
             if change_info.get("updated_at"):
-                # Format the ISO timestamp to be more readable
                 try:
                     dt = datetime.fromisoformat(change_info["updated_at"].replace("Z", "+00:00"))
                     formatted_time = dt.strftime("%Y-%m-%d %H:%M:%S")
@@ -337,18 +275,15 @@ class PropertyChangeTracker:
                 except Exception:
                     message_parts.append(f"at {change_info['updated_at']}")
             
-            # Fallback to time since first access if updated_at not available
             if not change_info.get("updated_at"):
                 time_str = self._format_time_delta(change_info["time_since_first_access"])
                 message_parts.append(f"(first accessed {time_str})")
             
-            # Hint user to check the change log file (with resolved path) if configured
             if self._log_file:
                 try:
                     log_path = Path(self._log_file)
                     if not log_path.is_absolute():
                         log_path = Path.cwd() / log_path
-                    # Show a short path like `/poelis-python-sdk/poelis_changes.log`
                     project_dir = log_path.parent.name
                     display_path = f"/{project_dir}/{log_path.name}"
                     message_parts.append(f"[see change log: {display_path}]")
@@ -358,7 +293,6 @@ class PropertyChangeTracker:
             
             message = " ".join(message_parts)
             
-            # Use a custom format that only shows the message (no file path/line number)
             original_format = warnings.formatwarning
             def simple_format(message, category, _filename, _lineno, _line=None):
                 return f"{category.__name__}: {message}\n"
@@ -369,7 +303,6 @@ class PropertyChangeTracker:
             finally:
                 warnings.formatwarning = original_format
             
-            # Log to file if enabled
             if self._log_file:
                 self._log_change(change_info)
     
@@ -382,16 +315,12 @@ class PropertyChangeTracker:
         if not self._log_file or not self._changes_this_session:
             return
         
-        # Resolve log file path (relative paths are relative to current working directory)
         log_path = Path(self._log_file)
-        # If it's a relative path, resolve it relative to current working directory
         if not log_path.is_absolute():
             log_path = Path.cwd() / log_path
         
-        # Ensure log directory exists
         log_path.parent.mkdir(parents=True, exist_ok=True)
         
-        # Append to log file
         with open(log_path, "a", encoding="utf-8") as f:
             timestamp = datetime.now().isoformat()
             f.write(f"\n{'='*80}\n")
@@ -461,8 +390,6 @@ class PropertyChangeTracker:
                 "first_accessed_at": now,
             }
         else:
-            # Keep metadata reasonably fresh if the same path is accessed again.
-            # Do not overwrite an existing property_id with None.
             existing = self._accessed_properties[property_path]
             if property_id is not None and existing.get("property_id") is None:
                 existing["property_id"] = property_id
@@ -470,7 +397,6 @@ class PropertyChangeTracker:
             if "first_accessed_at" not in existing:
                 existing["first_accessed_at"] = now
 
-        # Save baselines to file if persistent storage is enabled
         if self._baseline_file:
             self._save_baselines()
     
@@ -487,7 +413,6 @@ class PropertyChangeTracker:
             return None
         
         if item_path in self._accessed_items:
-            # Item was accessed before but doesn't exist now - it was deleted
             item_info = self._accessed_items[item_path]
             deletion_info = {
                 "type": "item",
@@ -498,7 +423,6 @@ class PropertyChangeTracker:
                 "detected_at": time.time(),
             }
             self._deletions_this_session.append(deletion_info)
-            # Remove from accessed_items since it's been deleted
             del self._accessed_items[item_path]
             if self._baseline_file:
                 self._save_baselines()
@@ -507,9 +431,7 @@ class PropertyChangeTracker:
         # Fallback: Check if any property path contains this item path
         # This handles cases where the item was accessed via a property but not tracked as an item
         for prop_path, prop_info in list(self._accessed_properties.items()):
-            # Check if property path starts with item_path (e.g., "workspace.product.item.property" starts with "workspace.product.item")
             if prop_path.startswith(item_path + "."):
-                # Extract item name from property path or use the last part of item_path
                 item_name = item_path.split(".")[-1] if "." in item_path else item_path
                 deletion_info = {
                     "type": "item",
@@ -520,7 +442,6 @@ class PropertyChangeTracker:
                     "detected_at": time.time(),
                 }
                 self._deletions_this_session.append(deletion_info)
-                # Remove all properties under this item path
                 properties_to_remove = [
                     p for p in self._accessed_properties.keys()
                     if p.startswith(item_path + ".")
@@ -546,7 +467,6 @@ class PropertyChangeTracker:
             return None
         
         if property_path in self._accessed_properties:
-            # Property was accessed before but doesn't exist now - it was deleted
             prop_info = self._accessed_properties[property_path]
             deletion_info = {
                 "type": "property",
@@ -557,9 +477,7 @@ class PropertyChangeTracker:
                 "detected_at": time.time(),
             }
             self._deletions_this_session.append(deletion_info)
-            # Remove from accessed_properties since it's been deleted
             del self._accessed_properties[property_path]
-            # Also remove from baselines if it exists
             if deletion_info.get("property_id") and deletion_info["property_id"] in self._baselines:
                 del self._baselines[deletion_info["property_id"]]
             if self._baseline_file:
@@ -585,22 +503,18 @@ class PropertyChangeTracker:
             deletion_info = self.check_item_deleted(item_path)
         
         if deletion_info:
-            # Format warning message
             message = (
                 f"{deletion_info['type'].title()} '{deletion_info['name']}' has been deleted or moved"
             )
             
-            # Add log file hint if available
             if self._log_file:
                 try:
                     log_path = Path(self._log_file)
                     if not log_path.is_absolute():
                         log_path = Path.cwd() / log_path
-                    # Show path from project root
                     try:
                         cwd_parts = Path.cwd().parts
                         log_parts = log_path.parts
-                        # Find common prefix and show relative path
                         common_len = 0
                         for i in range(min(len(cwd_parts), len(log_parts))):
                             if cwd_parts[i] == log_parts[i]:
@@ -619,9 +533,8 @@ class PropertyChangeTracker:
                         display_path = str(log_path)
                     message += f" [see change log: {display_path}]"
                 except Exception:
-                    pass  # Skip log path hint if it fails
+                    pass
             
-            # Use a custom format that only shows the message (no file path/line number)
             original_format = warnings.formatwarning
             def simple_format(message, category, _filename, _lineno, _line=None):
                 return f"{category.__name__}: {message}\n"
@@ -632,29 +545,20 @@ class PropertyChangeTracker:
             finally:
                 warnings.formatwarning = original_format
             
-            # Log to file if enabled
             if self._log_file:
                 self._log_deletion(deletion_info)
     
     def _log_deletion(self, deletion_info: Dict[str, Any]) -> None:
-        """Log a deletion to the log file.
-        
-        Args:
-            deletion_info: Dictionary containing deletion information.
-        """
         if not self._log_file:
             return
         
         try:
-            # Resolve log file path
             log_path = Path(self._log_file)
             if not log_path.is_absolute():
                 log_path = Path.cwd() / log_path
             
-            # Ensure log directory exists
             log_path.parent.mkdir(parents=True, exist_ok=True)
             
-            # Append to log file
             with open(log_path, "a", encoding="utf-8") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 f.write(
@@ -666,11 +570,9 @@ class PropertyChangeTracker:
             pass
     
     def _load_baselines(self) -> None:
-        """Load baselines from the baseline file."""
         if not self._baseline_file:
             return
         
-        # Resolve baseline file path (relative paths are relative to current working directory)
         baseline_path = Path(self._baseline_file)
         if not baseline_path.is_absolute():
             baseline_path = Path.cwd() / baseline_path
@@ -685,17 +587,11 @@ class PropertyChangeTracker:
                 self._accessed_items = data.get("accessed_items", {})
                 self._accessed_properties = data.get("accessed_properties", {})
         except Exception:
-            # If loading fails, start with empty baselines
             self._baselines = {}
             self._accessed_items = {}
             self._accessed_properties = {}
     
     def _save_baselines(self) -> None:
-        """Save baselines to the baseline file.
-        
-        Only saves baselines for properties that are currently being tracked,
-        keeping the baseline file clean and containing only relevant data.
-        """
         if not self._baseline_file:
             return
         if self._warn_on_first_write:
@@ -709,21 +605,14 @@ class PropertyChangeTracker:
             )
 
         try:
-            # Resolve baseline file path (relative paths are relative to current working directory)
             baseline_path = Path(self._baseline_file)
             if not baseline_path.is_absolute():
                 baseline_path = Path.cwd() / baseline_path
             
-            # Ensure directory exists
             baseline_path.parent.mkdir(parents=True, exist_ok=True)
             
-            # Only keep baselines for properties that are currently being tracked
-            # This keeps the baseline file clean and removes old/stale data
-            # Note: We keep all baselines that exist, but we'll clean up deleted ones
-            # The filtering happens when items/properties are deleted
             filtered_baselines = self._baselines.copy()
             
-            # Save to file
             with open(baseline_path, "w", encoding="utf-8") as f:
                 json.dump(
                     {
@@ -740,25 +629,16 @@ class PropertyChangeTracker:
             pass
     
     def _log_change(self, change_info: Dict[str, Any]) -> None:
-        """Log a single change to the log file.
-        
-        Args:
-            change_info: Dictionary containing change information.
-        """
         if not self._log_file:
             return
         
         try:
-            # Resolve log file path (relative paths are relative to current working directory)
             log_path = Path(self._log_file)
-            # If it's a relative path, resolve it relative to current working directory
             if not log_path.is_absolute():
                 log_path = Path.cwd() / log_path
             
-            # Ensure log directory exists
             log_path.parent.mkdir(parents=True, exist_ok=True)
             
-            # Append to log file
             with open(log_path, "a", encoding="utf-8") as f:
                 timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
                 message_parts = [
@@ -766,11 +646,9 @@ class PropertyChangeTracker:
                     f"changed: {change_info['old_value']} → {change_info['new_value']}"
                 ]
                 
-                # Add updated_by and updated_at if available
                 if change_info.get("updated_by"):
                     message_parts.append(f"(updated by {change_info['updated_by']}")
                 if change_info.get("updated_at"):
-                    # Format updated_at in the same style as the log prefix
                     try:
                         dt = datetime.fromisoformat(
                             change_info["updated_at"].replace("Z", "+00:00")
@@ -780,7 +658,6 @@ class PropertyChangeTracker:
                         formatted_updated_at = change_info["updated_at"]
                     message_parts.append(f"at {formatted_updated_at})")
                 
-                # Fallback to time since first access if updated_at not available
                 if not change_info.get("updated_at"):
                     time_str = self._format_time_delta(change_info["time_since_first_access"])
                     message_parts.append(f"(first accessed {time_str})")

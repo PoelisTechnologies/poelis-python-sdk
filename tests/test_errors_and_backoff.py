@@ -1,5 +1,3 @@
-"""Tests for exception mapping and retry/backoff behavior."""
-
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -71,7 +69,6 @@ def test_404_raises_not_found() -> None:
 
 
 def test_429_retries_then_raises(monkeypatch: "MonkeyPatch") -> None:
-    # two 429s then final 429 -> raise RateLimitError
     t = _SeqTransport([
         httpx.Response(429, headers={"Retry-After": "0.0"}),
         httpx.Response(429, headers={"Retry-After": "0.0"}),

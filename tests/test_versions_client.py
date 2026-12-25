@@ -1,5 +1,3 @@
-"""Tests for low-level version item listing behavior."""
-
 from __future__ import annotations
 
 import json

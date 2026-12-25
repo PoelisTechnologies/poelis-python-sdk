@@ -1,5 +1,3 @@
-"""items.list and items.iter_all read items in the draft or at a version."""
-
 from __future__ import annotations
 
 import json

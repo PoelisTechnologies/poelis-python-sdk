@@ -1,5 +1,3 @@
-"""API error responses raise SDK exceptions that describe the problem."""
-
 from __future__ import annotations
 
 from typing import Any, Callable

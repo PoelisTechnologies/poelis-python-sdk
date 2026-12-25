@@ -9,8 +9,6 @@ from .models import Item
 from ._api_errors import raise_for_errors
 from .exceptions import NotFoundError
 
-"""Items resource client."""
-
 
 _LIST_ITEMS_QUERY = """
 query SdkListItemsAtVersion(
@@ -32,12 +30,6 @@ class ItemsClient:
     """
 
     def __init__(self, transport: Transport) -> None:
-        """Initialize the client with shared transport.
-
-        Args:
-            transport: Shared transport used by the SDK.
-        """
-
         self._t = transport
 
     def list_by_product(

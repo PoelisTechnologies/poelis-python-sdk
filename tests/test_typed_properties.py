@@ -1,5 +1,3 @@
-"""Tests for typed property values functionality."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING
@@ -24,10 +22,7 @@ if TYPE_CHECKING:
 
 
 class TestTypedPropertyModels:
-    """Test Pydantic models for typed property values."""
-
     def test_numeric_property_with_parsed_value(self) -> None:
-        """Test NumericProperty model with parsedValue field."""
         prop_data = {
             "id": "prop1",
             "itemId": "item1",
@@ -43,10 +38,9 @@ class TestTypedPropertyModels:
         prop = NumericProperty(**prop_data)
         assert prop.typed_value == 42.5
         assert isinstance(prop.typed_value, float)
-        assert prop.value == "42.5"  # Raw value remains string
+        assert prop.value == "42.5"
 
     def test_numeric_property_without_parsed_value(self) -> None:
-        """Test NumericProperty model without parsedValue field (fallback)."""
         prop_data = {
             "id": "prop1",
             "itemId": "item1",
@@ -59,11 +53,10 @@ class TestTypedPropertyModels:
         }
         
         prop = NumericProperty(**prop_data)
-        assert prop.typed_value == "42.5"  # Falls back to raw string
+        assert prop.typed_value == "42.5"
         assert prop.value == "42.5"
 
     def test_text_property_with_parsed_array(self) -> None:
-        """Test TextProperty model with parsed array value."""
         prop_data = {
             "id": "prop2",
             "itemId": "item1",
@@ -77,10 +70,9 @@ class TestTypedPropertyModels:
         prop = TextProperty(**prop_data)
         assert prop.typed_value == ["tag1", "tag2", "tag3"]
         assert isinstance(prop.typed_value, list)
-        assert prop.value == '["tag1", "tag2", "tag3"]'  # Raw value remains string
+        assert prop.value == '["tag1", "tag2", "tag3"]'
 
     def test_text_property_with_parsed_integer(self) -> None:
-        """Test TextProperty model with parsed integer value."""
         prop_data = {
             "id": "prop3",
             "itemId": "item1",
@@ -94,10 +86,9 @@ class TestTypedPropertyModels:
         prop = TextProperty(**prop_data)
         assert prop.typed_value == 100
         assert isinstance(prop.typed_value, int)
-        assert prop.value == "100"  # Raw value remains string
+        assert prop.value == "100"
 
     def test_date_property_with_parsed_value(self) -> None:
-        """Test DateProperty model with parsedValue field."""
         prop_data = {
             "id": "prop4",
             "itemId": "item1",
@@ -131,7 +122,6 @@ class TestTypedPropertyModels:
         assert prop.type == "status"
 
     def test_status_property_without_parsed_value(self) -> None:
-        """StatusProperty falls back to raw value when parsedValue missing."""
         prop = StatusProperty(
             **{
                 "id": "ps2",
@@ -157,7 +147,6 @@ class TestTypedPropertyModels:
         assert prop.typed_value == "Done"
 
     def test_property_search_result_with_parsed_value(self) -> None:
-        """Test PropertySearchResult model with parsedValue field."""
         result_data = {
             "id": "prop5",
             "workspaceId": "ws1",
@@ -177,10 +166,9 @@ class TestTypedPropertyModels:
         result = PropertySearchResult(**result_data)
         assert result.typed_value == 25.3
         assert isinstance(result.typed_value, float)
-        assert result.value == "25.3"  # Raw value remains string
+        assert result.value == "25.3"
 
     def test_formula_property_with_parsed_value(self) -> None:
-        """Test FormulaProperty model with parsedValue and formulaExpression fields."""
         prop_data = {
             "id": "f1",
             "name": "Mass total",
@@ -197,7 +185,6 @@ class TestTypedPropertyModels:
         assert prop.value == "10 kg"
 
     def test_formula_property_invalid_falls_back(self) -> None:
-        """Test FormulaProperty model falls back when parsedValue is missing."""
         prop_data = {
             "id": "f2",
             "name": "Broken",
@@ -209,7 +196,6 @@ class TestTypedPropertyModels:
         assert prop.typed_value is None
 
     def test_matrix_property_with_parsed_value(self) -> None:
-        """Test MatrixProperty model with parsed 2D array value."""
         prop_data = {
             "id": "m1",
             "name": "Grid",
@@ -227,10 +213,7 @@ class TestTypedPropertyModels:
 
 
 class TestPropWrapper:
-    """Test _PropWrapper class with typed values."""
-
     def test_prop_wrapper_with_parsed_value(self) -> None:
-        """Test _PropWrapper with parsedValue field."""
         prop_data = {
             "id": "prop1",
             "name": "Weight",
@@ -245,7 +228,6 @@ class TestPropWrapper:
         assert wrapper.category == "Physical"
 
     def test_prop_wrapper_without_parsed_value_fallback(self) -> None:
-        """Test _PropWrapper fallback when parsedValue is not available."""
         prop_data = {
             "id": "prop1",
             "name": "Weight",
@@ -254,12 +236,11 @@ class TestPropWrapper:
         }
         
         wrapper = _PropWrapper(prop_data)
-        assert wrapper.value == "42.5"  # Falls back to raw value
+        assert wrapper.value == "42.5"
         assert isinstance(wrapper.value, str)
         assert wrapper.category == "Physical"
 
     def test_prop_wrapper_with_parsed_array(self) -> None:
-        """Test _PropWrapper with parsed array value."""
         prop_data = {
             "id": "prop2",
             "name": "Tags",
@@ -274,7 +255,6 @@ class TestPropWrapper:
         assert wrapper.category == "Metadata"
 
     def test_prop_wrapper_legacy_numeric_parsing(self) -> None:
-        """Test _PropWrapper with legacy numeric parsing (integerPart/exponent)."""
         prop_data = {
             "id": "prop3",
             "name": "Legacy Numeric",
@@ -284,12 +264,11 @@ class TestPropWrapper:
         }
         
         wrapper = _PropWrapper(prop_data)
-        assert wrapper.value == 420  # 42 * 10^1
+        assert wrapper.value == 420
         assert isinstance(wrapper.value, int)
         assert wrapper.category == "Legacy"
 
     def test_prop_wrapper_legacy_search_properties(self) -> None:
-        """Test _PropWrapper with legacy searchProperties format."""
         prop_data = {
             "id": "prop4",
             "name": "Search Numeric",
@@ -303,7 +282,6 @@ class TestPropWrapper:
         assert wrapper.category == "Search"
 
     def test_prop_wrapper_with_unit(self) -> None:
-        """Test _PropWrapper with displayUnit field."""
         prop_data = {
             "id": "prop5",
             "name": "Weight",
@@ -319,7 +297,6 @@ class TestPropWrapper:
         assert wrapper.unit == "kg"
 
     def test_prop_wrapper_without_unit(self) -> None:
-        """Test _PropWrapper without displayUnit field."""
         prop_data = {
             "id": "prop6",
             "name": "Name",
@@ -333,7 +310,6 @@ class TestPropWrapper:
         assert wrapper.unit is None
 
     def test_prop_wrapper_with_display_unit_snake_case(self) -> None:
-        """Test _PropWrapper with display_unit field (snake_case fallback)."""
         prop_data = {
             "id": "prop7",
             "name": "Temperature",

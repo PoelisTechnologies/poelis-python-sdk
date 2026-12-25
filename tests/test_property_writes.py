@@ -1,5 +1,3 @@
-"""Tests for property write functionality via change_property method."""
-
 from __future__ import annotations
 
 import warnings
@@ -16,36 +14,26 @@ from poelis_sdk.properties import PropertiesClient
 
 
 class _MockTransport:
-    """Mock transport that records requests and returns configurable responses."""
-
     def __init__(self) -> None:
-        """Initialize mock transport."""
         self.requests: list[Dict[str, Any]] = []
         self._response_data: Optional[Dict[str, Any]] = None
 
     def set_response(self, data: Dict[str, Any]) -> None:
-        """Set the response data for the next request."""
         self._response_data = data
 
     def graphql(self, query: str, variables: Optional[Dict[str, Any]] = None) -> _MockResponse:
-        """Mock graphql method that records requests and returns configured responses."""
         self.requests.append({"query": query, "variables": variables or {}})
         if self._response_data is None:
-            # Default success response
             return _MockResponse(200, {"data": {"updateNumericProperty": {"id": "prop-1", "value": "123.45"}}})
         return _MockResponse(200, self._response_data)
 
 
 class _MockResponse:
-    """Mock HTTP response for testing."""
-
     def __init__(self, status_code: int, json_data: Dict[str, Any]) -> None:
-        """Initialize mock response."""
         self.status_code = status_code
         self._json_data = json_data
 
     def raise_for_status(self) -> None:
-        """Raise exception if status code indicates error."""
         if 400 <= self.status_code < 600:
             raise httpx.HTTPStatusError(
                 f"HTTP {self.status_code}",
@@ -54,15 +42,12 @@ class _MockResponse:
             )
 
     def json(self) -> Dict[str, Any]:
-        """Return JSON data."""
         return self._json_data
 
 
 @pytest.fixture
 def mock_client() -> PoelisClient:
-    """Create a mock PoelisClient with mocked transport."""
     client = PoelisClient(api_key="test-key", enable_change_detection=False)
-    # Replace transport with mock
     mock_transport = _MockTransport()
     client._transport = mock_transport  # type: ignore[assignment]
     client.properties = PropertiesClient(mock_transport)  # type: ignore[assignment]
@@ -70,7 +55,6 @@ def mock_client() -> PoelisClient:
 
 
 def test_change_property_numeric_value(mock_client: PoelisClient) -> None:
-    """Test updating numeric property value."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -82,7 +66,6 @@ def test_change_property_numeric_value(mock_client: PoelisClient) -> None:
         "productVersionNumber": None,  # Draft property
     }
 
-    # Set up mock response
     updated_prop = {
         "id": "prop-1",
         "readableId": "mass",
@@ -97,24 +80,21 @@ def test_change_property_numeric_value(mock_client: PoelisClient) -> None:
     wrapper = _PropWrapper(raw_prop, client=mock_client)
     wrapper.change_property(123.45, title="Updated mass", description="Changed mass value")
 
-    # Verify request was made
     assert len(mock_client._transport.requests) == 1  # type: ignore[attr-defined]
     request = mock_client._transport.requests[0]  # type: ignore[attr-defined]
     variables = request["variables"]
 
     assert variables["id"] == "prop-1"
-    assert variables["value"] == "123.45"  # Should be JSON string
+    assert variables["value"] == "123.45"
     assert variables["reason"] == "Updated mass"
     assert variables["description"] == "Changed mass value"
     assert "updateNumericProperty" in request["query"]
 
-    # Verify _raw was updated
     assert wrapper._raw["value"] == "123.45"
     assert wrapper._raw["parsedValue"] == 123.45
 
 
 def test_change_property_numeric_array(mock_client: PoelisClient) -> None:
-    """Test updating numeric property with array value."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -139,11 +119,10 @@ def test_change_property_numeric_array(mock_client: PoelisClient) -> None:
     request = mock_client._transport.requests[0]  # type: ignore[attr-defined]
     variables = request["variables"]
 
-    assert variables["value"] == "[4, 5, 6]"  # Should be JSON string
+    assert variables["value"] == "[4, 5, 6]"
 
 
 def test_change_property_matrix_value_uses_matrix_mutation(mock_client: PoelisClient) -> None:
-    """Matrix properties must use the dedicated backend mutation."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-m1",
         "__typename": "MatrixProperty",
@@ -179,7 +158,6 @@ def test_change_property_matrix_value_uses_matrix_mutation(mock_client: PoelisCl
 
 
 def test_change_property_text_value(mock_client: PoelisClient) -> None:
-    """Test updating text property value."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-2",
         "__typename": "TextProperty",
@@ -210,7 +188,6 @@ def test_change_property_text_value(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_date_value(mock_client: PoelisClient) -> None:
-    """Test updating date property value."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-3",
         "__typename": "DateProperty",
@@ -238,7 +215,6 @@ def test_change_property_date_value(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_date_invalid_format(mock_client: PoelisClient) -> None:
-    """Test that invalid date format raises ValueError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-3",
         "__typename": "DateProperty",
@@ -254,7 +230,6 @@ def test_change_property_date_invalid_format(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_status_value(mock_client: PoelisClient) -> None:
-    """Test updating status property value."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-4",
         "__typename": "StatusProperty",
@@ -282,7 +257,6 @@ def test_change_property_status_value(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_status_invalid_value(mock_client: PoelisClient) -> None:
-    """Test that invalid status value raises ValueError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-4",
         "__typename": "StatusProperty",
@@ -298,7 +272,6 @@ def test_change_property_status_invalid_value(mock_client: PoelisClient) -> None
 
 
 def test_change_property_formula_value_is_rejected(mock_client: PoelisClient) -> None:
-    """Formula properties remain read-only after the numeric/matrix split."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-f1",
         "__typename": "FormulaProperty",
@@ -316,13 +289,12 @@ def test_change_property_formula_value_is_rejected(mock_client: PoelisClient) ->
 
 
 def test_change_property_versioned_property(mock_client: PoelisClient) -> None:
-    """Test that updating versioned property raises ValueError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
         "readableId": "mass",
         "value": "10.5",
-        "productVersionNumber": 1,  # Versioned property
+        "productVersionNumber": 1,
     }
 
     wrapper = _PropWrapper(raw_prop, client=mock_client)
@@ -332,7 +304,6 @@ def test_change_property_versioned_property(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_value_only(mock_client: PoelisClient) -> None:
-    """Test that change_property only updates the value field."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -356,18 +327,14 @@ def test_change_property_value_only(mock_client: PoelisClient) -> None:
     wrapper = _PropWrapper(raw_prop, client=mock_client)
     wrapper.change_property(123.45)
 
-    # Verify request was made
     assert len(mock_client._transport.requests) == 1  # type: ignore[attr-defined]
 
-    # Check request
     request = mock_client._transport.requests[0]  # type: ignore[attr-defined]
     assert request["variables"]["value"] == "123.45"
-    # Verify only value is being updated
     assert "category" not in request["variables"] or request["variables"].get("category") is None
 
 
 def test_change_property_not_found_error(mock_client: PoelisClient) -> None:
-    """Test that property not found raises NotFoundError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -376,7 +343,6 @@ def test_change_property_not_found_error(mock_client: PoelisClient) -> None:
         "productVersionNumber": None,
     }
 
-    # Set up error response
     error_response = {
         "errors": [
             {
@@ -394,7 +360,6 @@ def test_change_property_not_found_error(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_forbidden_error(mock_client: PoelisClient) -> None:
-    """Test that permission denied raises UnauthorizedError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -403,7 +368,6 @@ def test_change_property_forbidden_error(mock_client: PoelisClient) -> None:
         "productVersionNumber": None,
     }
 
-    # Set up error response
     error_response = {
         "errors": [
             {
@@ -421,7 +385,6 @@ def test_change_property_forbidden_error(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_invalid_date_error(mock_client: PoelisClient) -> None:
-    """Test that invalid date format from backend raises ValueError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-3",
         "__typename": "DateProperty",
@@ -430,7 +393,6 @@ def test_change_property_invalid_date_error(mock_client: PoelisClient) -> None:
         "productVersionNumber": None,
     }
 
-    # Set up error response
     error_response = {
         "errors": [
             {
@@ -448,7 +410,6 @@ def test_change_property_invalid_date_error(mock_client: PoelisClient) -> None:
 
 
 def test_change_property_invalid_status_error(mock_client: PoelisClient) -> None:
-    """Test that invalid status value from backend raises InvalidInputError."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-4",
         "__typename": "StatusProperty",
@@ -457,7 +418,6 @@ def test_change_property_invalid_status_error(mock_client: PoelisClient) -> None
         "productVersionNumber": None,
     }
 
-    # Set up error response
     error_response = {
         "errors": [
             {
@@ -475,7 +435,6 @@ def test_change_property_invalid_status_error(mock_client: PoelisClient) -> None
 
 
 def test_change_property_no_client() -> None:
-    """Test that change_property raises error when client is not available."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -491,8 +450,6 @@ def test_change_property_no_client() -> None:
 
 
 def test_change_property_property_type_detection(mock_client: PoelisClient) -> None:
-    """Test that property type is correctly detected from different field names."""
-    # Test with __typename
     raw_prop1: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -515,7 +472,6 @@ def test_change_property_property_type_detection(mock_client: PoelisClient) -> N
     request = mock_client._transport.requests[0]  # type: ignore[attr-defined]
     assert "updateNumericProperty" in request["query"]
 
-    # Test with propertyType field
     raw_prop2: Dict[str, Any] = {
         "id": "prop-2",
         "propertyType": "text",
@@ -540,7 +496,6 @@ def test_change_property_property_type_detection(mock_client: PoelisClient) -> N
 
 
 def test_change_property_updates_raw_data(mock_client: PoelisClient) -> None:
-    """Test that _raw is updated after successful mutation."""
     raw_prop: Dict[str, Any] = {
         "id": "prop-1",
         "__typename": "NumericProperty",
@@ -567,18 +522,15 @@ def test_change_property_updates_raw_data(mock_client: PoelisClient) -> None:
 
     wrapper.change_property(123.45)
 
-    # Verify _raw was updated
     assert wrapper._raw["value"] == "123.45"
     assert wrapper._raw["parsedValue"] == 123.45
     assert wrapper._raw["displayUnit"] == "kg"
-    # Verify original fields are preserved/updated
     assert wrapper._raw["id"] == original_raw["id"]
     assert wrapper._raw["readableId"] == original_raw["readableId"]
 
 
 @pytest.mark.parametrize("arg", ["key", "readable_id"])
 def test_update_property_sends_key_as_readable_id(arg: str) -> None:
-    """`key` sets the property's readableId. `readable_id` still works and warns."""
     transport = _MockTransport()
     transport.set_response({"data": {"updateTextProperty": {"id": "prop-1", "readableId": "material"}}})
     client = PropertiesClient(transport)

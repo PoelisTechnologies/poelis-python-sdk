@@ -1,5 +1,3 @@
-"""Tests for transport headers and products pagination."""
-
 from __future__ import annotations
 
 import json
@@ -108,11 +106,8 @@ class _MockTransport(httpx.BaseTransport):
 
 
 def test_auth_header_and_pagination(monkeypatch: "MonkeyPatch") -> None:
-    """Verify auth headers exist and pagination iterates over all pages."""
-
     client = PoelisClient(base_url="http://example.com", api_key="k")
 
-    # Swap underlying httpx client with our mock transport
     from poelis_sdk.client import Transport as _T
 
     mt = _MockTransport()
@@ -126,20 +121,15 @@ def test_auth_header_and_pagination(monkeypatch: "MonkeyPatch") -> None:
 
     _T.__init__ = _init  # type: ignore[assignment]
     try:
-        # Recreate client to apply monkeypatched transport
         client = PoelisClient(base_url="http://example.com", api_key="k")
         results = list(client.products.iter_all(page_size=2))
         assert [p.id for p in results] == ["p1", "p2", "p3", "p4"]
-        # Baseline version numbers are exposed on the Product model
         assert [p.baseline_version_number for p in results] == [1, None, 3, None]
-        # Check headers on first request
         assert mt.requests, "no requests captured"
         first = mt.requests[0]
-        # Default auth mode is Authorization: Bearer
         assert first.headers.get("Authorization") == "Bearer k"
         assert first.headers.get("Accept") == "application/json"
 
-        # Verify that the baseline mutation helper issues a GraphQL request and parses the response
         updated = client.products.set_product_baseline_version(product_id="p1", version_number=5)
         assert updated.id == "p1"
         assert updated.baseline_version_number == 5

@@ -9,45 +9,25 @@ from ._browser.node.properties import get_property_from_item_tree
 
 
 def _ensure_matlab_compatible(value: Any) -> Any:
-    """Convert a value to a MATLAB-compatible type.
-    
-    Ensures the value is a native Python type (float, int, str, bool, dict, list)
-    that MATLAB can handle directly. Recursively converts nested structures.
-    
-    Args:
-        value: The value to convert.
-    
-    Returns:
-        A MATLAB-compatible value (native Python type).
-    """
-    # Handle None
     if value is None:
         return None
     
-    # Handle native numeric types
     if isinstance(value, (int, float, bool, str)):
         return value
     
-    # Handle lists - convert to plain Python list
     if isinstance(value, (list, tuple)):
         return [_ensure_matlab_compatible(item) for item in value]
     
-    # Handle dicts - convert to plain Python dict
     if isinstance(value, dict):
         return {str(k): _ensure_matlab_compatible(v) for k, v in value.items()}
     
-    # For any other type, try to convert to a basic type
-    # This handles edge cases where custom objects might slip through
     if hasattr(value, '__dict__'):
-        # Convert custom objects to dict representation
         return {str(k): _ensure_matlab_compatible(v) for k, v in value.__dict__.items()}
     
-    # Last resort: convert to string
     return str(value)
 
 
 def _item_required_error(property_name: str, *, for_write: bool = False) -> ValueError:
-    """Return a consistent explicit-item-path error for MATLAB facade operations."""
     if for_write:
         return ValueError(
             "Property paths must include an item before the property name. "
@@ -61,11 +41,7 @@ def _item_required_error(property_name: str, *, for_write: bool = False) -> Valu
 
 
 def _resolve_property_on_item(node: Any, property_name: str) -> Any:
-    """Resolve a property directly on a single item node.
-
-    This helper only checks the addressed item.
-    """
-    # Try direct attribute access (item.prop_name)
+    """Only checks the addressed item."""
     try:
         prop_wrapper = getattr(node, property_name)
         if hasattr(prop_wrapper, "value"):
@@ -73,7 +49,6 @@ def _resolve_property_on_item(node: Any, property_name: str) -> Any:
     except AttributeError:
         pass
 
-    # Try via props node (item.props.prop_name)
     try:
         props_node = getattr(node, "props")
         prop_wrapper = getattr(props_node, property_name)
@@ -96,7 +71,6 @@ def _resolve_property_on_item(node: Any, property_name: str) -> Any:
 
 
 def _resolve_property_from_node(node: Any, property_name: str) -> Any:
-    """Resolve a property from a node using strict explicit-item semantics."""
     node_level = getattr(node, "_level", None)
 
     if node_level == "product":
@@ -119,24 +93,6 @@ def _resolve_property_for_write(
     property_name: str,
     path: str,
 ) -> Any:
-    """Resolve a property for writing, ensuring we route through draft and prevent frozen version writes.
-    
-    This function ensures MATLAB never calls get_property() directly on product nodes for writes.
-    It also prevents writes to frozen versions (v1, v2, etc.) and routes through draft.
-    
-    Args:
-        node: The node to resolve the property from (product, version, or item).
-        property_name: The name or key of the property to resolve.
-        path: The full path for error messages.
-    Returns:
-        A _PropWrapper object for the property (must be from draft).
-    
-    Raises:
-        ValueError: If trying to write to a frozen version.
-        RuntimeError: If the property cannot be found.
-        AttributeError: If the node doesn't support property access.
-    """
-    # Check node level
     node_level = getattr(node, "_level", None)
     
     if node_level == "product":
@@ -145,10 +101,7 @@ def _resolve_property_for_write(
     if node_level == "version":
         raise _item_required_error(property_name, for_write=True)
     
-    # For item nodes, try to resolve the property
-    # First, check if we're at an item node under a frozen version
     if node_level == "item":
-        # Check parent version to see if it's frozen
         parent = getattr(node, "_parent", None)
         if parent is not None:
             parent_level = getattr(parent, "_level", None)
@@ -168,13 +121,6 @@ def _resolve_property_for_write(
         f"Property '{property_name}' cannot be resolved from node level '{node_level}'. "
         f"Property access is only available on item nodes."
     )
-
-"""MATLAB-friendly facade for Poelis Python SDK.
-
-This module provides a simplified, deterministic API that is easy to use from MATLAB.
-It abstracts away the dynamic attribute access patterns of the main SDK and provides
-a simple path-based interface that returns only MATLAB-compatible types.
-"""
 
 
 class PoelisMatlab:
@@ -244,77 +190,58 @@ class PoelisMatlab:
         if not path or not path.strip():
             raise ValueError("Path cannot be empty")
         
-        # Split path into components
         parts = [p.strip() for p in path.split(".") if p.strip()]
         if not parts:
             raise ValueError(f"Invalid path: '{path}' (no valid components after splitting)")
         
-        # Start from browser root
         obj = self.client.browser
         
-        # Navigate through intermediate nodes
         for i, name in enumerate(parts):
             is_last = i == len(parts) - 1
             
             if is_last:
-                # Last element: must be a property
-                # Use helper function that avoids calling get_property on product nodes
                 try:
                     prop = _resolve_property_from_node(obj, name)
                     value = prop.value
-                    # Ensure the value is MATLAB-compatible
                     return _ensure_matlab_compatible(value)
                 except (NotFoundError, UnauthorizedError, PropertyLookupError):
-                    # Re-raise permission/access and lookup errors as-is
                     raise
                 except (RuntimeError, AttributeError) as e:
-                    # Re-raise with more context
                     raise RuntimeError(
                         f"Property '{name}' not found at path '{path}'. "
                         f"Original error: {str(e)}"
                     ) from e
             else:
-                # Intermediate node: try getattr first for version nodes (v1, v2, baseline, draft),
-                # then try __getitem__ (handles display names with spaces),
-                # then fall back to getattr again (for safe keys)
+                # __getitem__ handles display names with spaces
                 try:
                     # Version nodes and special nodes (baseline, draft) are accessed via __getattr__
-                    # Check if this looks like a version node or special node
                     is_version_like = (
                         name in ("baseline", "draft") or
                         (name.startswith("v") and len(name) > 1 and name[1:].isdigit())
                     )
                     
                     if is_version_like:
-                        # Try getattr first for version nodes
                         obj = getattr(obj, name)
                     elif hasattr(obj, "__getitem__"):
-                        # Try __getitem__ for display names with spaces
                         obj = obj[name]
                     else:
-                        # Fall back to getattr
                         obj = getattr(obj, name)
                 except (KeyError, AttributeError):
-                    # If we're at a product node and access failed, try through baseline automatically
-                    # This allows paths like "workspace.product.item" to work without specifying "baseline"
+                    # Allows paths like "workspace.product.item" to work without specifying "baseline"
                     if hasattr(obj, "_level") and obj._level == "product" and not is_version_like:
                         try:
-                            # Try accessing through baseline version (for reads)
                             baseline = getattr(obj, "baseline")
-                            # Now try to access the item from baseline
                             if hasattr(baseline, "__getitem__"):
                                 obj = baseline[name]
                             else:
                                 obj = getattr(baseline, name)
                         except (KeyError, AttributeError):
-                            # If baseline access also fails, raise the original error
                             partial_path = ".".join(parts[:i+1])
                             raise AttributeError(
                                 f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
                                 f"Available nodes can be listed using list_children() method."
                             ) from None
                     else:
-                        # Provide helpful error message
                         partial_path = ".".join(parts[:i+1])
                         raise AttributeError(
                             f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
@@ -345,24 +272,18 @@ class PoelisMatlab:
         if not path or not path.strip():
             raise ValueError("Path cannot be empty")
         
-        # Split path into components
         parts = [p.strip() for p in path.split(".") if p.strip()]
         if not parts:
             raise ValueError(f"Invalid path: '{path}' (no valid components after splitting)")
         
-        # Start from browser root
         obj = self.client.browser
         
-        # Navigate through intermediate nodes
         for i, name in enumerate(parts):
             is_last = i == len(parts) - 1
             
             if is_last:
-                # Last element: must be a property
-                # Use helper function that avoids calling get_property on product nodes
                 try:
                     prop = _resolve_property_from_node(obj, name)
-                    # Extract all property information
                     info: dict[str, Any] = {
                         "value": _ensure_matlab_compatible(prop.value),
                         "unit": _ensure_matlab_compatible(prop.unit) if hasattr(prop, "unit") else None,
@@ -371,7 +292,6 @@ class PoelisMatlab:
                     }
                     return info
                 except (NotFoundError, UnauthorizedError, PropertyLookupError):
-                    # Re-raise permission/access and lookup errors as-is
                     raise
                 except (RuntimeError, AttributeError) as e:
                     raise RuntimeError(
@@ -379,28 +299,21 @@ class PoelisMatlab:
                         f"Original error: {str(e)}"
                     ) from e
             else:
-                # Intermediate node: try getattr first for version nodes (v1, v2, baseline, draft),
-                # then try __getitem__ (handles display names with spaces),
-                # then fall back to getattr again (for safe keys)
+                # __getitem__ handles display names with spaces
                 try:
                     # Version nodes and special nodes (baseline, draft) are accessed via __getattr__
-                    # Check if this looks like a version node or special node
                     is_version_like = (
                         name in ("baseline", "draft") or
                         (name.startswith("v") and len(name) > 1 and name[1:].isdigit())
                     )
                     
                     if is_version_like:
-                        # Try getattr first for version nodes
                         obj = getattr(obj, name)
                     elif hasattr(obj, "__getitem__"):
-                        # Try __getitem__ for display names with spaces
                         obj = obj[name]
                     else:
-                        # Fall back to getattr
                         obj = getattr(obj, name)
                 except (KeyError, AttributeError):
-                    # If we're at a product node and access failed, try through baseline automatically
                     if hasattr(obj, "_level") and obj._level == "product" and not is_version_like:
                         try:
                             baseline = getattr(obj, "baseline")
@@ -415,7 +328,6 @@ class PoelisMatlab:
                                 f"Available nodes can be listed using list_children() method."
                             ) from None
                     else:
-                        # Provide helpful error message
                         partial_path = ".".join(parts[:i+1])
                         raise AttributeError(
                             f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
@@ -447,10 +359,8 @@ class PoelisMatlab:
             >>> #       name = char(children{i});
             >>> #   end
         """
-        # Start from browser root
         obj = self.client.browser
         
-        # Navigate to the target node if path is provided
         if path and path.strip():
             parts = [p.strip() for p in path.split(".") if p.strip()]
             for name in parts:
@@ -468,7 +378,6 @@ class PoelisMatlab:
                     else:
                         obj = getattr(obj, name)
                 except (KeyError, AttributeError):
-                    # If we're at a product node and access failed, try through baseline automatically
                     if hasattr(obj, "_level") and obj._level == "product" and not is_version_like:
                         try:
                             baseline = getattr(obj, "baseline")
@@ -487,22 +396,17 @@ class PoelisMatlab:
                             f"Cannot list children of non-existent node."
                         ) from None
         
-        # Get children using _suggest() if available, otherwise use __dir__()
         if hasattr(obj, "_suggest"):
             suggestions = obj._suggest()
-            # Filter out method names, keep only child nodes
-            # Methods typically have parentheses or are known method names
             method_names = {
                 "list_items", "list_properties", "list_workspaces", "list_products",
                 "list_product_versions", "get_property", "get_version", "props"
             }
             children = sorted([s for s in suggestions if s not in method_names])
         else:
-            # Fallback to __dir__() and filter out private attributes
             all_attrs = dir(obj)
             children = sorted([attr for attr in all_attrs if not attr.startswith("_")])
         
-        # Return as list - MATLAB users should use Python indexing or string() conversion
         return children
     
     def list_properties(self, path: str) -> list[str]:
@@ -531,7 +435,6 @@ class PoelisMatlab:
         if not path or not path.strip():
             raise ValueError("Path cannot be empty for list_properties")
         
-        # Navigate to the target node
         parts = [p.strip() for p in path.split(".") if p.strip()]
         obj = self.client.browser
         
@@ -550,7 +453,6 @@ class PoelisMatlab:
                 else:
                     obj = getattr(obj, name)
             except (KeyError, AttributeError):
-                # If we're at a product node and access failed, try through baseline automatically
                 if hasattr(obj, "_level") and obj._level == "product" and not is_version_like:
                     try:
                         baseline = getattr(obj, "baseline")
@@ -569,24 +471,19 @@ class PoelisMatlab:
                         f"Cannot list properties of non-existent node."
                     ) from None
         
-        # Check if list_properties method is available
         if not hasattr(obj, "list_properties"):
             raise RuntimeError(
                 f"Path '{path}' does not support property listing. "
                 f"list_properties() is only available on item, version, or product nodes."
             )
         
-        # Call list_properties and extract names
         try:
             prop_list = obj.list_properties()
-            # prop_list is a _NodeList with a .names property
             if hasattr(prop_list, "names"):
                 properties = list(prop_list.names)
             else:
-                # Fallback: try to iterate and extract names
                 properties = [str(item) for item in prop_list]
             
-            # Return as list - MATLAB users should use string() conversion
             return properties
         except Exception as e:
             raise RuntimeError(
@@ -645,46 +542,34 @@ class PoelisMatlab:
         if not path or not path.strip():
             raise ValueError("Path cannot be empty")
         
-        # Split path into components
         parts = [p.strip() for p in path.split(".") if p.strip()]
         if not parts:
             raise ValueError(f"Invalid path: '{path}' (no valid components after splitting)")
         
-        # Start from browser root
         obj = self.client.browser
         
-        # Navigate through intermediate nodes
         for i, name in enumerate(parts):
             is_last = i == len(parts) - 1
             
             if is_last:
-                # Last element: must be a property
-                # Use helper function that routes through draft and prevents frozen version writes
                 try:
                     prop = _resolve_property_for_write(obj, name, path)
-                    # Call change_property on the property wrapper with changed_via='MATLAB_SDK'
                     prop.change_property(value, title=title, description=description, changed_via="MATLAB_SDK")
                 except (NotFoundError, UnauthorizedError, PropertyLookupError):
-                    # Re-raise permission/access and lookup errors as-is
                     raise
                 except RuntimeError as e:
-                    # Re-raise with more context
                     raise RuntimeError(
                         f"Property '{name}' not found at path '{path}'. "
                         f"Original error: {str(e)}"
                     ) from e
                 except ValueError as e:
-                    # Re-raise ValueError (e.g., versioned property, invalid format, frozen version)
                     raise ValueError(
                         f"Cannot update property '{name}' at path '{path}': {str(e)}"
                     ) from e
             else:
-                # Intermediate node: try getattr first for version nodes (v1, v2, baseline, draft),
-                # then try __getitem__ (handles display names with spaces),
-                # then fall back to getattr again (for safe keys)
+                # __getitem__ handles display names with spaces
                 try:
                     # Version nodes and special nodes (baseline, draft) are accessed via __getattr__
-                    # Check if this looks like a version node or special node
                     is_version_like = (
                         name in ("baseline", "draft") or
                         (name.startswith("v") and len(name) > 1 and name[1:].isdigit())
@@ -696,13 +581,10 @@ class PoelisMatlab:
                         obj = getattr(obj, "draft")
 
                     if is_version_like:
-                        # Try getattr first for version nodes
                         obj = getattr(obj, name)
                     elif hasattr(obj, "__getitem__"):
-                        # Try __getitem__ for display names with spaces
                         obj = obj[name]
                     else:
-                        # Fall back to getattr
                         obj = getattr(obj, name)
                 except (KeyError, AttributeError):
                     partial_path = ".".join(parts[:i+1])

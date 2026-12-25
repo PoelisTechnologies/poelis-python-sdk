@@ -1,5 +1,3 @@
-"""TLS group policy for the SDK HTTP client."""
-
 from __future__ import annotations
 
 import socket
