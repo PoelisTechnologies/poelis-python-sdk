@@ -690,6 +690,11 @@ class PoelisMatlab:
                         (name.startswith("v") and len(name) > 1 and name[1:].isdigit())
                     )
                     
+                    if not is_version_like and getattr(obj, "_level", None) == "product":
+                        # Writes go to the draft. A product node resolves children through
+                        # the baseline version, whose properties cannot be updated.
+                        obj = getattr(obj, "draft")
+
                     if is_version_like:
                         # Try getattr first for version nodes
                         obj = getattr(obj, name)
@@ -700,29 +705,8 @@ class PoelisMatlab:
                         # Fall back to getattr
                         obj = getattr(obj, name)
                 except (KeyError, AttributeError):
-                    # If we're at a product node and access failed, try through draft automatically
-                    # This allows paths like "workspace.product.item" to work for writes without specifying "draft"
-                    # For writes, we always route through draft
-                    if hasattr(obj, "_level") and obj._level == "product" and not is_version_like:
-                        try:
-                            # Try accessing through draft version (for writes)
-                            draft = getattr(obj, "draft")
-                            # Now try to access the item from draft
-                            if hasattr(draft, "__getitem__"):
-                                obj = draft[name]
-                            else:
-                                obj = getattr(draft, name)
-                        except (KeyError, AttributeError):
-                            # If draft access also fails, raise the original error
-                            partial_path = ".".join(parts[:i+1])
-                            raise AttributeError(
-                                f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
-                                f"Available nodes can be listed using list_children() method."
-                            ) from None
-                    else:
-                        # Provide helpful error message
-                        partial_path = ".".join(parts[:i+1])
-                        raise AttributeError(
-                            f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
-                            f"Available nodes can be listed using list_children() method."
-                        ) from None
+                    partial_path = ".".join(parts[:i+1])
+                    raise AttributeError(
+                        f"Path '{path}' failed: node '{name}' not found at '{partial_path}'. "
+                        f"Available nodes can be listed using list_children() method."
+                    ) from None

@@ -797,9 +797,11 @@ def test_change_property_implicit_draft() -> None:
     pm = PoelisMatlab.__new__(PoelisMatlab)
     pm.client = client
     
-    # Set up mock response for property update
+    queries: list[str] = []
+
     def mock_graphql(query: str, variables: Optional[Dict[str, Any]] = None) -> Any:
         """Mock graphql that handles update mutation."""
+        queries.append(query)
         if "updateNumericProperty" in query:
             return _MockResponse(200, {
                 "data": {
@@ -820,8 +822,10 @@ def test_change_property_implicit_draft() -> None:
     
     # Path without explicit draft should route through draft automatically
     pm.change_property("uh2.Widget_Pro.Gadget_A.demo_property_mass", 123.45, title="Updated mass")
-    
-    # If no exception was raised, the test passes
+
+    assert any("updateNumericProperty" in q for q in queries)
+    # The property to update is looked up in the draft, never in a published version.
+    assert not any("version:" in q or "$version" in q for q in queries)
 
 
 def test_change_property_requires_explicit_item_path() -> None:
