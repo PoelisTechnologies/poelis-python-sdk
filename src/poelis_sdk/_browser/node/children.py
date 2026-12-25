@@ -10,6 +10,7 @@ from .item_queries import (
     _list_draft_items,
     _list_versioned_items,
     _node_parent_filter_id,
+    _product_id,
 )
 from .version_cache import _resolve_baseline_version_number
 from ..utils import _assign_keys, _safe_key
@@ -84,13 +85,7 @@ def load_children(node: "_Node") -> None:
             rows = _list_draft_items(node, product_id=node._id, root_only=True)
             _append_item_children(node, rows, version_number=None)
     elif node._level == "version":
-        anc = node
-        pid: Optional[str] = None
-        while anc is not None:
-            if anc._level == "product":
-                pid = anc._id
-                break
-            anc = anc._parent  # type: ignore[assignment]
+        pid = _product_id(node)
         if not pid:
             return
         try:
@@ -110,13 +105,7 @@ def load_children(node: "_Node") -> None:
 
         _append_item_children(node, rows, version_number=version_number)
     elif node._level == "item":
-        anc = node
-        pid: Optional[str] = None
-        while anc is not None:
-            if anc._level == "product":
-                pid = anc._id
-                break
-            anc = anc._parent  # type: ignore[assignment]
+        pid = _product_id(node)
         if not pid:
             return
 

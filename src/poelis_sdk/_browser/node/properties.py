@@ -7,6 +7,7 @@ from poelis_sdk._api_errors import raise_for_errors
 from poelis_sdk.exceptions import HTTPError, NetworkError, PropertyLookupError
 
 from ..props import _PropWrapper
+from .item_queries import _product_id
 from ..utils import _ambiguous_key_error, _assign_keys, _is_visible_in_version
 
 if TYPE_CHECKING:  # pragma: no cover
@@ -127,13 +128,7 @@ def properties(node: "_Node") -> List[Dict[str, Any]]:
         return node._props_cache
 
     version_number = getattr(node, "_version_number", None)
-    anc = node
-    pid: Optional[str] = None
-    while anc is not None:
-        if anc._level == "product":
-            pid = anc._id
-            break
-        anc = anc._parent  # type: ignore[assignment]
+    pid = _product_id(node)
 
     props_data = _query_item_properties(
         node,
