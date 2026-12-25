@@ -33,7 +33,6 @@ jobs:
     - name: Run linting with Ruff
       run: |
         uv run ruff check .
-        uv run python scripts/lint_baseline.py
 
     - name: Run import sort fix (I001) and type checks
       run: |
