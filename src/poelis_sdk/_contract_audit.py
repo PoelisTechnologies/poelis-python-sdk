@@ -1,7 +1,6 @@
 from __future__ import annotations
 
 import json
-import subprocess
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional
@@ -573,49 +572,17 @@ def _dedupe_documents(documents: Iterable[GraphQLDocument]) -> List[GraphQLDocum
     return unique
 
 
-def backend_repo_root() -> Path:
-    return Path(__file__).resolve().parents[3] / "poelis-be-py"
-
-
-def backend_python() -> Path:
-    return backend_repo_root() / ".venv" / "bin" / "python"
+def backend_schema_file() -> Path:
+    return Path(__file__).resolve().parents[3] / "poelis-be-py" / "schema.graphql"
 
 
 def validate_sdk_contracts() -> list[ContractValidationError]:
-    python_bin = backend_python()
-    if not python_bin.exists():
-        raise FileNotFoundError(f"Backend Python not found at {python_bin}")
+    # graphql-core is a development dependency, and this module ships in the wheel.
+    from graphql import build_schema, parse, validate
 
-    script = """
-import json
-import sys
-
-sys.path.insert(0, "src")
-
-from graphql import parse, validate
-from poelis.api.graphql.schema import schema
-
-documents = json.load(sys.stdin)
-errors = []
-for document in documents:
-    for error in validate(schema._schema, parse(document["query"])):
-        errors.append({"label": document["label"], "message": str(error)})
-
-json.dump(errors, sys.stdout)
-"""
-
-    completed = subprocess.run(
-        [str(python_bin), "-c", script],
-        input=json.dumps(
-            [{"label": document.label, "query": document.query} for document in collect_sdk_graphql_documents()]
-        ),
-        text=True,
-        cwd=backend_repo_root(),
-        capture_output=True,
-        check=False,
-    )
-    if completed.returncode != 0:
-        raise RuntimeError(completed.stderr.strip() or completed.stdout.strip() or "Contract validation failed")
-
-    payload = json.loads(completed.stdout or "[]")
-    return [ContractValidationError(label=error["label"], message=error["message"]) for error in payload]
+    schema = build_schema(backend_schema_file().read_text(encoding="utf-8"))
+    return [
+        ContractValidationError(label=document.label, message=str(error))
+        for document in collect_sdk_graphql_documents()
+        for error in validate(schema, parse(document.query))
+    ]

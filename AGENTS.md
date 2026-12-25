@@ -22,7 +22,7 @@ CI requires `uv run ruff check .` and `uv run pytest` on Python 3.11 to 3.13.
 
 - Locally run `uv run ruff check .` and `uv run pytest -q -m "not integration"`.
 - Tests marked `integration` call a live API and skip without `POELIS_API_KEY`.
-- The schema test in `tests/test_graphql_contracts.py` skips unless `poelis-be-py` is checked out next to this repository with its `.venv`. Run it after changing a query or mutation.
+- The schema test in `tests/test_graphql_contracts.py` validates every query and mutation against `schema.graphql` of `poelis-be-py`. It skips unless `poelis-be-py` is checked out next to this repository, so it does not run in this repository's CI. Run it after changing a query or mutation. The backend's CI runs it when the schema changes.
 
 ## Pull requests
 
