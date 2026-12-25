@@ -52,10 +52,6 @@ markers = [
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/poelis_sdk"]
-include = [
-  "src/poelis_sdk/**/*.pyi",
-  "src/poelis_sdk/py.typed",
-]
 
 [dependency-groups]
 dev = [
