@@ -1,5 +1,3 @@
-"""Turn the errors of an API response into SDK exceptions."""
-
 from __future__ import annotations
 
 import re
@@ -38,19 +36,6 @@ _INPUT_HINTS = {
 
 
 def raise_for_errors(payload: dict[str, Any], *, write: bool = False) -> None:
-    """Raise the SDK exception for the first error in an API response.
-
-    Args:
-        payload: The decoded response body.
-        write: Whether the request changes data; picks the access hint.
-
-    Raises:
-        NotFoundError: The requested object does not exist.
-        UnauthorizedError: The caller's role does not allow the request.
-        InvalidInputError: A value sent by the caller was rejected.
-        ServerError: The API failed while handling the request.
-        ClientError: Any other rejected request.
-    """
     errors = payload.get("errors")
     if not errors:
         return
@@ -100,6 +85,5 @@ def raise_for_errors(payload: dict[str, Any], *, write: bool = False) -> None:
 
 
 def _sentence(text: str) -> str:
-    """Turn "invalid_property_type" or "product not found" into a sentence."""
     text = text.replace("_", " ")
     return f"{text[0].upper()}{text[1:]}."

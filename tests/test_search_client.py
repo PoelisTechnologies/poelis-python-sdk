@@ -1,5 +1,3 @@
-"""Tests for SearchClient: uses GraphQL /v1/graphql only."""
-
 from __future__ import annotations
 
 import json
@@ -120,5 +118,4 @@ def test_search_endpoints(monkeypatch: "MonkeyPatch") -> None:
         assert c.search.properties(q="abc")["hits"] == []
     finally:
         _T.__init__ = orig  # type: ignore[assignment]
-
 

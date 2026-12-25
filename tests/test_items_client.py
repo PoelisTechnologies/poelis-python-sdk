@@ -1,5 +1,3 @@
-"""Tests for ItemsClient list/get and iterator behavior."""
-
 from __future__ import annotations
 
 import json

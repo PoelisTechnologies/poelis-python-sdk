@@ -17,14 +17,6 @@ from .search import SearchClient
 from .workspaces import WorkspacesClient
 from .versions import VersionsClient
 
-"""Core client for the Poelis Python SDK.
-
-This module exposes the `PoelisClient` which configures base URL, authentication,
-and provides accessors for resource clients. The initial
-implementation is sync-first and keeps the transport layer swappable for
-future async parity.
-"""
-
 
 _UNSET: Any = object()
 
@@ -44,12 +36,7 @@ class ClientConfig(BaseModel):
 
 
 class PoelisClient:
-    """Synchronous Poelis SDK client.
-
-    Provides access to resource-specific clients (e.g., `products`, `items`).
-    This prototype only validates configuration and exposes placeholders for
-    resource accessors to unblock incremental development.
-    """
+    """Synchronous Poelis SDK client. Provides access to resource-specific clients (e.g., `products`, `items`)."""
 
     def __init__(
         self,
@@ -84,10 +71,8 @@ class PoelisClient:
                 and this is None, defaults to `poelis_changes.log`. Defaults to None
                 (no file logging).
         """
-        # Deprecated kwarg retained for backwards compatibility; ignored.
         _ = org_id
 
-        # Configure quiet logging by default for production use
         quiet_logging()
 
         self._config = ClientConfig(
@@ -96,7 +81,6 @@ class PoelisClient:
             timeout_seconds=timeout_seconds,
         )
 
-        # Shared transport
         self._transport = Transport(
             base_url=str(self._config.base_url),
             api_key=self._config.api_key,
@@ -107,14 +91,12 @@ class PoelisClient:
         if warn_on_first_write:
             enable_change_detection = True
 
-        # Auto-configure baseline_file and log_file if change detection is enabled
         if enable_change_detection:
             if baseline_file is None:
                 baseline_file = ".poelis/baseline.json"
             if log_file is None:
                 log_file = "poelis_changes.log"
 
-        # Property change tracking
         self._change_tracker = PropertyChangeTracker(
             enabled=enable_change_detection,
             baseline_file=baseline_file,
@@ -122,7 +104,6 @@ class PoelisClient:
             warn_on_first_write=warn_on_first_write,
         )
 
-        # Resource clients
         self.workspaces = WorkspacesClient(self._transport)
         self.files = FilesClient(self._transport)
         self.products = ProductsClient(self._transport, self.workspaces)
@@ -155,8 +136,6 @@ class PoelisClient:
 
     @property
     def base_url(self) -> str:
-        """Return the configured base URL as a string."""
-
         return str(self._config.base_url)
 
     @property
@@ -182,11 +161,6 @@ class PoelisClient:
 
     @enable_change_detection.setter
     def enable_change_detection(self, value: bool) -> None:
-        """Enable or disable property change detection.
-
-        Args:
-            value: True to enable, False to disable.
-        """
         self._change_tracker.acknowledge_default()
         if value:
             self._change_tracker.enable()

@@ -5,8 +5,6 @@ from typing import Any, Dict, Optional
 from ._transport import Transport
 from ._api_errors import raise_for_errors
 
-"""Search resource client."""
-
 
 class SearchClient:
     """Search for products, items, and properties."""
@@ -52,8 +50,6 @@ class SearchClient:
         return {"query": q, "hits": hits, "total": None, "limit": limit, "offset": offset}
 
     def properties(self, *, q: str, workspace_id: Optional[str] = None, product_id: Optional[str] = None, item_id: Optional[str] = None, property_type: Optional[str] = None, category: Optional[str] = None, limit: int = 20, offset: int = 0, sort: Optional[str] = None) -> Dict[str, Any]:
-        """Search properties."""
-
         query = (
             "query SdkSearchProperties($q: String!, $ws: ID, $pid: ID, $iid: ID, $ptype: String, $cat: String, $limit: Int!, $offset: Int!, $sort: String) {\n"
             "  searchProperties(q: $q, workspaceId: $ws, productId: $pid, itemId: $iid, propertyType: $ptype, category: $cat, limit: $limit, offset: $offset, sort: $sort) {\n"
@@ -87,5 +83,4 @@ class SearchClient:
             "offset": data.get("offset", offset),
             "processing_time_ms": data.get("processingTimeMs", 0),
         }
-
 

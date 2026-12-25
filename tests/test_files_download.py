@@ -14,8 +14,6 @@ _SIGNED_URL = "https://storage.example/bucket/object?X-Goog-Signature=abc"
 
 
 class _RoutingTransport(httpx.BaseTransport):
-    """Answers each request with the first route whose predicate matches."""
-
     def __init__(
         self, routes: list[tuple[Callable[[httpx.Request], bool], httpx.Response]]
     ) -> None:

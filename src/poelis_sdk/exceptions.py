@@ -2,8 +2,6 @@ from __future__ import annotations
 
 from typing import Optional
 
-"""SDK exception hierarchy for Poelis."""
-
 
 class PoelisError(Exception):
     """Base SDK exception."""
@@ -86,5 +84,4 @@ class FileNotDownloadableError(ClientError):
     Documents written inside Poelis are stored as editor content, not as a
     file, so they cannot be downloaded through the SDK yet.
     """
-
 

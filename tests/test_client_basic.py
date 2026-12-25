@@ -1,9 +1,3 @@
-"""Basic tests for PoelisClient scaffolding.
-
-These tests ensure that the client can be imported and instantiated
-with minimal configuration and that resource accessors are present.
-"""
-
 from __future__ import annotations
 
 import json
@@ -20,8 +14,6 @@ if TYPE_CHECKING:
 
 
 def test_client_instantiation() -> None:
-    """Client instantiation validates config and exposes resources."""
-
     client = PoelisClient(api_key="k", base_url="http://localhost:8000")
     assert client.base_url == "http://localhost:8000/"
     assert client.org_id is None
@@ -29,8 +21,6 @@ def test_client_instantiation() -> None:
 
 
 def test_client_default_base_url() -> None:
-    """Client uses production URL as default when base_url not provided."""
-
     client = PoelisClient(api_key="k")
     assert client.base_url == "https://api.poelis.com/"
     assert client.org_id is None
@@ -38,8 +28,6 @@ def test_client_default_base_url() -> None:
 
 
 def test_client_api_key_headers(monkeypatch: "MonkeyPatch") -> None:
-    """When api_key is provided, use Authorization: Bearer header by default."""
-
     import httpx
 
     from poelis_sdk.client import Transport as _T
@@ -63,7 +51,6 @@ def test_client_api_key_headers(monkeypatch: "MonkeyPatch") -> None:
     _T.__init__ = _init  # type: ignore[assignment]
     try:
         client = PoelisClient(api_key="poelis_live_abc", base_url="http://localhost:8000")
-        # trigger a request to test headers
         client._transport.get("/health")
         assert t.last is not None
         assert t.last.headers.get("Authorization") == "Bearer poelis_live_abc"
@@ -74,8 +61,6 @@ def test_client_api_key_headers(monkeypatch: "MonkeyPatch") -> None:
 
 
 def test_from_env(monkeypatch: "MonkeyPatch") -> None:
-    """from_env reads env vars and constructs client accordingly."""
-
     monkeypatch.setenv("POELIS_BASE_URL", "http://localhost:8000")
     monkeypatch.setenv("POELIS_API_KEY", "poelis_live_abc")
 
@@ -84,8 +69,6 @@ def test_from_env(monkeypatch: "MonkeyPatch") -> None:
 
 
 def test_from_env_default_url(monkeypatch: "MonkeyPatch") -> None:
-    """from_env uses production URL as default when POELIS_BASE_URL not set."""
-
     monkeypatch.delenv("POELIS_BASE_URL", raising=False)
     monkeypatch.setenv("POELIS_API_KEY", "poelis_live_abc")
 

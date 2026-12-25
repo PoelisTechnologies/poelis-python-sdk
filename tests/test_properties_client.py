@@ -1,5 +1,3 @@
-"""Tests for PropertiesClient GraphQL update mutations."""
-
 from __future__ import annotations
 
 import json

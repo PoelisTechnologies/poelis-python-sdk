@@ -6,7 +6,6 @@ from datetime import datetime
 
 from pydantic import BaseModel, ConfigDict, Field
 
-"""Pydantic models for SDK resources."""
 
 _READABLE_ID_DEPRECATED = "Use `key` instead. This will be removed in a future version."
 
@@ -167,24 +166,18 @@ class ProductVersion(BaseModel):
 
 
 class PaginatedProducts(BaseModel):
-    """Paginated response for products list."""
-
     data: list[Product]
     limit: int
     offset: int
 
 
 class PaginatedProductVersions(BaseModel):
-    """Paginated response for product versions list."""
-
     data: list[ProductVersion]
     limit: int
     offset: int
 
 
 class PropertyValue(BaseModel):
-    """Base class for property values with typed access."""
-
     model_config = ConfigDict(populate_by_name=True)
 
     raw_value: str = Field(alias="value")
@@ -227,8 +220,6 @@ class NumericProperty(BaseModel):
 
 
 class TextProperty(BaseModel):
-    """Text property representation."""
-
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(min_length=1)
@@ -250,8 +241,6 @@ class TextProperty(BaseModel):
 
 
 class DateProperty(BaseModel):
-    """Date property representation."""
-
     model_config = ConfigDict(populate_by_name=True)
 
     id: str = Field(min_length=1)
@@ -388,7 +377,7 @@ class PropertySearchResult(BaseModel):
     name: str = Field(min_length=1)
     category: Optional[str] = None
     display_unit: Optional[str] = Field(alias="displayUnit", default=None)
-    value: Any  # Raw value from GraphQL
+    value: Any
     parsed_value: Optional[Union[int, float, List[Any], str]] = Field(
         alias="parsedValue", default=None
     )
@@ -403,8 +392,6 @@ class PropertySearchResult(BaseModel):
 
 
 class PropertySearchResponse(BaseModel):
-    """Response for property search queries."""
-
     model_config = ConfigDict(populate_by_name=True)
 
     query: str

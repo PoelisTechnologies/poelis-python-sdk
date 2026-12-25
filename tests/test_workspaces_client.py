@@ -1,5 +1,3 @@
-"""Tests for WorkspacesClient list and get."""
-
 from __future__ import annotations
 
 import json

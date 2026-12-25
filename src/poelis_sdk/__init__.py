@@ -1,8 +1,4 @@
-"""Poelis Python SDK public exports.
-
-Exposes the primary client and resolves the package version from installed
-metadata so it stays in sync with ``pyproject.toml`` without manual edits.
-"""
+"""Poelis Python SDK public exports."""
 
 from ._version import __version__
 from .client import PoelisClient

@@ -12,7 +12,6 @@ from poelis_sdk._contract_audit import collect_sdk_graphql_documents, validate_s
 
 
 def run(name: str, fn, *args, **kwargs) -> Any:
-    """Run a call, print result summary, return value or None on error."""
     try:
         result = fn(*args, **kwargs)
         if result is None:

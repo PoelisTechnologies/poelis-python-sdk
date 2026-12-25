@@ -6,12 +6,8 @@ from ._transport import Transport
 from .models import UserAccessibleResources
 from ._api_errors import raise_for_errors
 
-"""Workspaces client."""
-
 
 class WorkspacesClient:
-    """Client for querying workspaces."""
-
     def __init__(self, transport: Transport) -> None:
         self._t = transport
 
@@ -37,8 +33,6 @@ class WorkspacesClient:
         return workspaces
 
     def get(self, *, workspace_id: str) -> Optional[Dict[str, Any]]:
-        """Get a single workspace by id."""
-
         query = (
             "query SdkWorkspace($id: ID!) {\n"
             "  workspace(id: $id) { id orgId name readableId }\n"
@@ -98,5 +92,4 @@ class WorkspacesClient:
             raise RuntimeError("Unexpected response from the Poelis API: missing 'userAccessibleResources'")
         workspaces = raw if isinstance(raw, list) else [raw]
         return UserAccessibleResources(workspaces=workspaces)
-
 

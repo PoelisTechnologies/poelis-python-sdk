@@ -23,11 +23,6 @@ from .exceptions import (
     UnauthorizedError,
 )
 
-"""HTTP transport abstraction for the Poelis SDK.
-
-Provides a thin wrapper around httpx with sensible defaults for timeouts,
-retries, and authentication headers.
-"""
 
 USER_AGENT = (
     f"poelis-sdk/{__version__} "
@@ -57,25 +52,11 @@ def _tls_context() -> ssl.SSLContext:
 
 
 class Transport:
-    """Synchronous HTTP transport using httpx.Client.
-
-    This wrapper centralizes auth headers, timeouts, and retry behavior.
-    Retries are implemented here in a simple, explicit way to avoid external
-    dependencies, following the professional defaults defined in the SDK
-    planning document.
-    """
+    """Retries are implemented here to avoid external dependencies."""
 
     user_agent: str = USER_AGENT
 
     def __init__(self, base_url: str, api_key: str, timeout_seconds: float) -> None:
-        """Initialize the transport.
-
-        Args:
-            base_url: Base API URL.
-            api_key: API key provided by backend to authenticate requests.
-            timeout_seconds: Request timeout in seconds.
-        """
-
         self._client = httpx.Client(
             base_url=base_url, timeout=timeout_seconds, verify=_tls_context()
         )
@@ -134,13 +115,6 @@ class Transport:
             raise _network_error(exc) from exc
 
     def graphql(self, query: str, variables: Optional[Mapping[str, Any]] = None) -> httpx.Response:
-        """Post a GraphQL operation to /v1/graphql.
-
-        Args:
-            query: GraphQL document string.
-            variables: Optional mapping of variables.
-        """
-
         payload: Dict[str, Any] = {"query": query, "variables": dict(variables or {})}
         operation = _OPERATION.match(query)
         if operation:
@@ -252,6 +226,5 @@ def _safe_message(response: httpx.Response) -> str:
 
 
 def _backoff_sleep(attempt: int) -> float:
-    # Exponential backoff with jitter: base 0.5s, cap ~4s
     base = 0.5 * (2 ** (attempt - 1))
     return min(4.0, base + random.uniform(0, 0.25))

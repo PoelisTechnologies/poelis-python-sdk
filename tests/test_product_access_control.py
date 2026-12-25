@@ -1,11 +1,3 @@
-"""Tests for product-level access control functionality.
-
-Tests cover:
-- Product model with reviewers and approvalMode fields
-- userAccessibleResources query
-- Access control behavior (filtering, None results)
-"""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
@@ -25,8 +17,6 @@ from poelis_sdk.models import (
 
 
 def test_product_model_with_reviewers_and_approval_mode() -> None:
-    """Test that Product model correctly handles reviewers and approvalMode fields."""
-    # Test with all fields
     product_data = {
         "id": "prod-123",
         "name": "Test Product",
@@ -55,8 +45,7 @@ def test_product_model_with_reviewers_and_approval_mode() -> None:
 
 
 def test_product_model_without_reviewers_and_approval_mode() -> None:
-    """Test that Product model handles missing reviewers and approvalMode gracefully."""
-    # Test with minimal fields (backward compatibility)
+    # Backward compatibility: minimal fields.
     product_data = {
         "id": "prod-123",
         "name": "Test Product",
@@ -66,12 +55,11 @@ def test_product_model_without_reviewers_and_approval_mode() -> None:
     
     assert product.id == "prod-123"
     assert product.name == "Test Product"
-    assert product.reviewers == []  # Default empty list
-    assert product.approval_mode is None  # Default None
+    assert product.reviewers == []
+    assert product.approval_mode is None
 
 
 def test_product_model_approval_mode_values() -> None:
-    """Test that Product model accepts all valid approvalMode values."""
     valid_modes = ["sequential", "any", "all", None]
     
     for mode in valid_modes:
@@ -85,7 +73,6 @@ def test_product_model_approval_mode_values() -> None:
 
 
 def test_changed_by_user_model() -> None:
-    """Test ChangedByUser model for reviewers."""
     user_data = {
         "id": "user-1",
         "userName": "Alice",
@@ -100,7 +87,6 @@ def test_changed_by_user_model() -> None:
 
 
 def test_changed_by_user_without_image() -> None:
-    """Test ChangedByUser model without imageUrl."""
     user_data = {
         "id": "user-1",
         "userName": "Alice",
@@ -114,7 +100,6 @@ def test_changed_by_user_without_image() -> None:
 
 
 def test_user_accessible_resources_model() -> None:
-    """Test UserAccessibleResources model structure."""
     resources_data = {
         "workspaces": [
             {
@@ -158,7 +143,6 @@ def test_user_accessible_resources_model() -> None:
 
 
 def test_user_accessible_resources_empty() -> None:
-    """Test UserAccessibleResources with empty workspaces list."""
     resources_data = {"workspaces": []}
     
     resources = UserAccessibleResources(**resources_data)
@@ -167,8 +151,6 @@ def test_user_accessible_resources_empty() -> None:
 
 
 def test_get_user_accessible_resources_mock(monkeypatch: "MonkeyPatch") -> None:
-    """Test get_user_accessible_resources method with mocked transport."""
-    # Mock response data (API returns list of WorkspaceWithProducts with id/name)
     mock_response_data = {
         "data": {
             "userAccessibleResources": [
@@ -188,12 +170,9 @@ def test_get_user_accessible_resources_mock(monkeypatch: "MonkeyPatch") -> None:
         },
     }
     
-    # Track calls
     call_args_list: list[tuple[Any, ...]] = []
     
     class MockResponse:
-        """Mock response that mimics httpx.Response behavior."""
-        
         def __init__(self, json_data: dict[str, Any]) -> None:
             self._json_data = json_data
             self.status_code = 200
@@ -202,28 +181,23 @@ def test_get_user_accessible_resources_mock(monkeypatch: "MonkeyPatch") -> None:
             return self._json_data
         
         def raise_for_status(self) -> None:
-            # No-op for successful responses
             pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
         call_args_list.append((query, variables))
         return MockResponse(mock_response_data)
     
-    # Create client and patch transport
     client = PoelisClient(api_key="test-key")
     monkeypatch.setattr(client.workspaces._t, "graphql", mock_graphql)
     
-    # Call method
     resources = client.workspaces.get_user_accessible_resources(user_id="user-123")
     
-    # Verify
     assert len(resources.workspaces) == 1
     assert resources.workspaces[0].id == "ws-1"
     assert resources.workspaces[0].role == "EDITOR"
     assert len(resources.workspaces[0].products) == 1
     assert resources.workspaces[0].products[0].role == "VIEWER"
     
-    # Verify GraphQL query was called correctly
     assert len(call_args_list) == 1
     query, variables = call_args_list[0]
     assert "userAccessibleResources" in query
@@ -232,15 +206,11 @@ def test_get_user_accessible_resources_mock(monkeypatch: "MonkeyPatch") -> None:
 
 
 def test_get_user_accessible_resources_error_handling(monkeypatch: "MonkeyPatch") -> None:
-    """Test get_user_accessible_resources handles GraphQL errors."""
-    # Mock response with errors
     mock_response_data = {
         "errors": [{"message": "User not found"}],
     }
     
     class MockResponse:
-        """Mock response that mimics httpx.Response behavior."""
-        
         def __init__(self, json_data: dict[str, Any]) -> None:
             self._json_data = json_data
             self.status_code = 200
@@ -249,7 +219,6 @@ def test_get_user_accessible_resources_error_handling(monkeypatch: "MonkeyPatch"
             return self._json_data
         
         def raise_for_status(self) -> None:
-            # No-op for successful responses
             pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
@@ -258,21 +227,16 @@ def test_get_user_accessible_resources_error_handling(monkeypatch: "MonkeyPatch"
     client = PoelisClient(api_key="test-key")
     monkeypatch.setattr(client.workspaces._t, "graphql", mock_graphql)
     
-    # Should raise RuntimeError
     with pytest.raises(ClientError, match="User not found"):
         client.workspaces.get_user_accessible_resources(user_id="user-123")
 
 
 def test_get_user_accessible_resources_malformed_response(monkeypatch: "MonkeyPatch") -> None:
-    """Test get_user_accessible_resources handles malformed responses."""
-    # Mock response without userAccessibleResources field
     mock_response_data = {
         "data": {},
     }
     
     class MockResponse:
-        """Mock response that mimics httpx.Response behavior."""
-        
         def __init__(self, json_data: dict[str, Any]) -> None:
             self._json_data = json_data
             self.status_code = 200
@@ -281,7 +245,6 @@ def test_get_user_accessible_resources_malformed_response(monkeypatch: "MonkeyPa
             return self._json_data
         
         def raise_for_status(self) -> None:
-            # No-op for successful responses
             pass
     
     def mock_graphql(query: str, variables: dict[str, Any] | None = None) -> MockResponse:
@@ -290,7 +253,6 @@ def test_get_user_accessible_resources_malformed_response(monkeypatch: "MonkeyPa
     client = PoelisClient(api_key="test-key")
     monkeypatch.setattr(client.workspaces._t, "graphql", mock_graphql)
     
-    # Should raise RuntimeError
     with pytest.raises(RuntimeError, match="Unexpected response from the Poelis API"):
         client.workspaces.get_user_accessible_resources(user_id="user-123")
 

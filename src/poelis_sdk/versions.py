@@ -6,24 +6,11 @@ from ._item_filter import build_item_filter
 from ._transport import Transport
 from ._api_errors import raise_for_errors
 
-"""Versions resource client.
-
-Provides read-only access to product versions and their versioned items.
-This client is focused on versioned (snapshot) data; draft mutations should
-continue to go through the non-versioned clients.
-"""
-
 
 class VersionsClient:
     """Client for product version resources."""
 
     def __init__(self, transport: Transport) -> None:
-        """Initialize the client with shared transport.
-
-        Args:
-            transport: Shared transport used by the SDK.
-        """
-
         self._t = transport
 
     def list_items(

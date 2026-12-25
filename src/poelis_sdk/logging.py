@@ -1,8 +1,3 @@
-"""Logging configuration for the Poelis SDK.
-
-This module provides utilities to configure logging levels for the SDK and its dependencies.
-"""
-
 from __future__ import annotations
 
 import logging
@@ -22,22 +17,18 @@ def configure_logging(
         disable_urllib3_logs: Whether to disable urllib3 logs.
         enable_sdk_logs: Whether to enable SDK-specific debug logs.
     """
-    # Set root logger level
     numeric_level = getattr(logging, level.upper(), logging.WARNING)
     logging.basicConfig(level=numeric_level)
     
-    # Configure httpx logging
     if disable_httpx_logs:
         logging.getLogger("httpx").setLevel(logging.WARNING)
     else:
         logging.getLogger("httpx").setLevel(logging.INFO)
     
-    # Configure urllib3 logging
     if disable_urllib3_logs:
         logging.getLogger("urllib3").setLevel(logging.WARNING)
         logging.getLogger("urllib3.connectionpool").setLevel(logging.WARNING)
     
-    # Configure SDK logging
     sdk_logger = logging.getLogger("poelis_sdk")
     if enable_sdk_logs:
         sdk_logger.setLevel(logging.DEBUG)
@@ -57,7 +48,6 @@ def get_logger(name: str) -> logging.Logger:
     return logging.getLogger(f"poelis_sdk.{name}")
 
 
-# Convenience functions for common logging configurations
 def quiet_logging() -> None:
     """Configure quiet logging - only show warnings and errors."""
     configure_logging(level="WARNING", disable_httpx_logs=True, disable_urllib3_logs=True)

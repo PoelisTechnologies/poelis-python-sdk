@@ -1,5 +1,3 @@
-"""Product version helper methods for Browser `_Node` (internal)."""
-
 from __future__ import annotations
 
 from typing import TYPE_CHECKING, List
@@ -12,7 +10,6 @@ if TYPE_CHECKING:  # pragma: no cover
 
 
 def get_version_names(node: "_Node") -> List[str]:
-    """Return a list of version names (v1, v2, ...) for product nodes."""
     if node._level != "product":
         return []
 
@@ -29,7 +26,6 @@ def get_version_names(node: "_Node") -> List[str]:
 
 
 def list_product_versions(node: "_Node") -> "_NodeList":
-    """Return product versions as a list-like object with `.names`."""
     if node._level != "product":
         return _NodeList([], [])
 
@@ -53,7 +49,6 @@ def list_product_versions(node: "_Node") -> "_NodeList":
 
 
 def get_version(node: "_Node", version_name: str) -> "_Node":
-    """Return a version node by title/name for product nodes."""
     if node._level != "product":
         raise AttributeError("get_version() method is only available on product nodes")
 

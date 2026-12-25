@@ -1,8 +1,3 @@
-"""Tests for Browser names()/suggest() traversal and property access.
-
-These tests avoid reliance on IPython and focus on programmatic APIs.
-"""
-
 from __future__ import annotations
 
 import json
@@ -31,7 +26,6 @@ class _MockTransport(httpx.BaseTransport):
             query: str = payload.get("query", "")
             vars: Dict[str, Any] = payload.get("variables", {})
 
-            # Workspaces
             if "workspaces(" in query:
                 data = {
                     "data": {
@@ -42,7 +36,6 @@ class _MockTransport(httpx.BaseTransport):
                 }
                 return httpx.Response(200, json=data)
 
-            # Products by workspace
             if "products(" in query:
                 assert vars.get("ws") == "w1"
                 data = {
@@ -60,7 +53,6 @@ class _MockTransport(httpx.BaseTransport):
                 }
                 return httpx.Response(200, json=data)
 
-            # Items by product (top-level only, but include child items for draft queries)
             if (
                 "items(productId:" in query
                 and "parentItemId" not in query
@@ -68,7 +60,6 @@ class _MockTransport(httpx.BaseTransport):
                 and "sdkItems(" not in query
             ):
                 assert vars.get("pid") == "p1"
-                # For draft queries, include both parent and child items
                 data = {
                     "data": {
                         "items": [
@@ -95,7 +86,6 @@ class _MockTransport(httpx.BaseTransport):
                 }
                 return httpx.Response(200, json=data)
 
-            # Children items - return one child item for filtering tests
             if "parentItemId" in query:
                 if vars.get("parent") == "i1":
                     data = {
@@ -117,15 +107,12 @@ class _MockTransport(httpx.BaseTransport):
                     data = {"data": {"items": []}}
                 return httpx.Response(200, json=data)
 
-            # Properties for item (both with and without version)
-            # NOTE: When change detection is enabled the SDK may query `sdkProperties(...)`.
+            # With change detection enabled the SDK may query `sdkProperties(...)`.
             if "properties(itemId:" in query or "sdkProperties(itemId:" in query:
                 item_id = vars.get("iid")
                 is_sdk = "sdkProperties(itemId:" in query
                 is_versioned = "version:" in query
                 if item_id == "i1":
-                    # Return properties for parent item (no demo_property_mass here)
-                    # Note: "Color" and "Weight" use capitalized readableId to match existing tests
                     props = [
                         {
                             "__typename": "TextProperty",
@@ -166,7 +153,6 @@ class _MockTransport(httpx.BaseTransport):
                     }
                     return httpx.Response(200, json=data)
                 elif item_id == "i2":
-                    # Return properties for child item (demo_property_mass is here)
                     props = [
                         {
                             "__typename": "NumericProperty",
@@ -208,7 +194,6 @@ class _MockTransport(httpx.BaseTransport):
                     }
                     return httpx.Response(200, json=data)
                 else:
-                    # Return empty for other items
                     data = {
                         "data": {"properties": [], "sdkProperties": []}
                         if is_sdk
@@ -216,7 +201,6 @@ class _MockTransport(httpx.BaseTransport):
                     }
                     return httpx.Response(200, json=data)
 
-            # Product versions
             if "productVersions(" in query:
                 assert vars.get("pid") == "p1"
                 data = {
@@ -248,12 +232,10 @@ class _MockTransport(httpx.BaseTransport):
                 }
                 return httpx.Response(200, json=data)
 
-            # Versioned items (new sdkItems query, keep items compatibility in tests)
             if ("sdkItems(productId:" in query and "version:" in query) or (
                 "items(productId:" in query and "version:" in query
             ):
                 assert vars.get("pid") == "p1"
-                # Include both parent and child items for all versioned queries
                 data = {
                     "data": {
                         "sdkItems": [
@@ -345,8 +327,6 @@ def _client_with_graphql_mock(t: httpx.BaseTransport, **client_kwargs: Any) -> P
     from poelis_sdk.client import Transport as _T
 
     def _init(self, base_url: str, api_key: str, timeout_seconds: float, **_: Any) -> None:  # type: ignore[no-redef]
-        # org_id was removed from Transport and is deprecated in PoelisClient.
-        # Keep the test monkeypatch tolerant to avoid coupling to a signature.
         self._client = httpx.Client(base_url=base_url, transport=t, timeout=timeout_seconds)
         self._api_key = api_key
         self._timeout = timeout_seconds
@@ -360,33 +340,26 @@ def _client_with_graphql_mock(t: httpx.BaseTransport, **client_kwargs: Any) -> P
 
 
 def test_browser_traversal_and_properties() -> None:
-    """End-to-end traversal: workspace → product → item → property value."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
     b = c.browser
-    # Root workspaces
     root_ws = b.list_workspaces().names
     assert "uh2" in root_ws
     ws = b["uh2"]
 
-    # Product names and suggestions
     prod_names = ws.list_products().names
     assert prod_names and "Widget Pro" in prod_names
     prod = ws["Widget Pro"]
 
-    # Item names
     item_names = prod.list_items().names
     # For versioned/baseline product nodes, the browser prefers `readableId` when present.
     assert item_names and "gadget_a" in item_names
     item = prod["gadget_a"]
 
-    # Properties list
     item_prop_names = item.list_properties().names
     assert "Color" in item_prop_names and "Weight" in item_prop_names
 
-    # Properties via props helper (still works)
     prop_names = item.list_properties().names
     assert "Color" in prop_names and "Weight" in prop_names
     assert item.props["Color"].value == "Red"
@@ -394,8 +367,6 @@ def test_browser_traversal_and_properties() -> None:
 
 
 def test_names_filtering() -> None:
-    """Test explicit filtering methods (item_names, product_names, property_names)."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -404,51 +375,42 @@ def test_names_filtering() -> None:
     prod = ws["Widget Pro"]
     item = prod["gadget_a"]
 
-    # Test workspace level filtering
     all_workspace_names = ws.list_products().names
     assert "Widget Pro" in all_workspace_names
 
     products_only = ws.list_products().names
-    assert products_only == all_workspace_names  # At workspace level, children are products
+    assert products_only == all_workspace_names
     assert "Widget Pro" in products_only
 
-    # Test product level filtering
     all_product_names = prod.list_items().names
     assert "gadget_a" in all_product_names
 
     items_only = prod.list_items().names
-    assert items_only == all_product_names  # At product level, children are items
+    assert items_only == all_product_names
     assert "gadget_a" in items_only
 
-    # Test item level filtering - properties list only
     item_all_names = item.list_properties().names
     assert "Color" in item_all_names and "Weight" in item_all_names
 
-    # Test item level filtering - items only
-    # Note: In the current mock, there are no child items, so this should be empty
     item_child_items = item.list_items().names
     assert isinstance(item_child_items, list)
 
-    # Test item level filtering - properties only
     item_props_only = item.list_properties().names
     assert "Color" in item_props_only
     assert "Weight" in item_props_only
     assert len(item_props_only) == 2  # Color, Weight (demo_property_mass is in child item)
 
-    # Test invalid filters at different levels: should not exist on these nodes
     with pytest.raises(AttributeError):
-        _ = ws.list_items()  # No items at workspace level
+        _ = ws.list_items()
     with pytest.raises(AttributeError):
-        _ = ws.list_properties()  # No props at workspace level
+        _ = ws.list_properties()
     with pytest.raises(AttributeError):
-        _ = prod.list_products()  # No products at product level
+        _ = prod.list_products()
     with pytest.raises(AttributeError):
-        _ = prod.list_properties()  # No props at product level
+        _ = prod.list_properties()
 
 
 def test_names_filtering_with_child_items() -> None:
-    """Test explicit filtering methods when item has child items."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -457,30 +419,22 @@ def test_names_filtering_with_child_items() -> None:
     prod = ws["Widget Pro"]
     item = prod["gadget_a"]
 
-    # Refresh to load child items
     item._refresh()
 
-    # Now item.list_properties() should return properties
     all_prop_names = item.list_properties().names
     assert "Color" in all_prop_names and "Weight" in all_prop_names
 
-    # Filter for items only - should return child items
     child_items = item.list_items().names
-    # In our mock, there's one child item
     assert "Child Item" in child_items or len(child_items) >= 0
     assert "Deleted Child" not in child_items
 
-    # Filter for properties only - should return only properties
     props_only = item.list_properties().names
     assert "Color" in props_only
     assert "Weight" in props_only
-    # Should not include child item names
     assert "Child Item" not in props_only
 
 
 def test_deleted_version_items_hidden_from_browser_navigation() -> None:
-    """Deleted version items should be excluded from tree-style navigation."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -672,8 +626,6 @@ def test_versioned_path_lists_properties() -> None:
 
 
 def test_deleted_version_properties_hidden_from_browser_navigation() -> None:
-    """Versioned sdkProperties reads should hide deleted properties."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t, enable_change_detection=True)
 
@@ -703,8 +655,6 @@ def test_deleted_version_properties_hidden_from_browser_navigation() -> None:
 
 
 def test_baseline_version_access() -> None:
-    """Test accessing the latest version via baseline property."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -712,20 +662,16 @@ def test_baseline_version_access() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access baseline (should return latest version, which is v3)
     baseline = prod.baseline
     assert baseline is not None
     assert baseline._name == "v3"
     assert baseline._id == "3"
     assert baseline._level == "version"
 
-    # Baseline should be accessible and work like a version node
     assert hasattr(baseline, "list_items")
 
 
 def test_version_method_by_title() -> None:
-    """Test accessing versions by title using get_version() method."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -733,43 +679,35 @@ def test_version_method_by_title() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access version by exact title
     v1 = prod.get_version("version 1")
     assert v1 is not None
     assert v1._name == "v1"
     assert v1._id == "1"
     assert v1._level == "version"
 
-    # Access version by different title
     v2 = prod.get_version("version 2")
     assert v2 is not None
     assert v2._name == "v2"
     assert v2._id == "2"
 
-    # Access latest version by title
     v3 = prod.get_version("version 3")
     assert v3 is not None
     assert v3._name == "v3"
     assert v3._id == "3"
 
-    # Test case-insensitive matching
     v1_case = prod.get_version("VERSION 1")
     assert v1_case is not None
     assert v1_case._id == "1"
 
-    # Test with whitespace
     v2_space = prod.get_version("  version 2  ")
     assert v2_space is not None
     assert v2_space._id == "2"
 
-    # Test error for non-existent version
     with pytest.raises(ValueError, match="No version found"):
         _ = prod.get_version("nonexistent version")
 
 
 def test_version_method_by_version_number() -> None:
-    """Test accessing versions by version number using get_version() method."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -777,25 +715,20 @@ def test_version_method_by_version_number() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access version by number with "v" prefix
     v1 = prod.get_version("v1")
     assert v1 is not None
     assert v1._id == "1"
 
-    # Access version by number without prefix
     v2 = prod.get_version("2")
     assert v2 is not None
     assert v2._id == "2"
 
-    # Access latest version
     v3 = prod.get_version("v3")
     assert v3 is not None
     assert v3._id == "3"
 
 
 def test_get_property_on_version_raises_error() -> None:
-    """Test that get_property is not available on version nodes and raises AttributeError."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -803,19 +736,14 @@ def test_get_property_on_version_raises_error() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access version v1
     v1 = prod.v1
 
-    # get_property should not be available on version nodes
     with pytest.raises(AttributeError, match="get_property.*not available on version nodes"):
         _ = v1.get_property("demo_property_mass")
 
-    # Users should access items in the version first, then get properties from items
-    # Load children for v1 and get item from cache
     v1._load_children()
     item = v1._children_cache.get("gadget_a") or v1._children_cache.get("Gadget_A")
     if not item:
-        # Try to get by name
         for child in v1._children_cache.values():
             if child._name == "Gadget A" or child._name == "gadget_a":
                 item = child
@@ -823,21 +751,17 @@ def test_get_property_on_version_raises_error() -> None:
     assert item is not None, "Item not found in version"
     mass_prop = item.get_property("demo_property_mass")
 
-    # Verify it returns a property wrapper with correct value
     assert mass_prop is not None
     assert mass_prop.value == 10.5
     assert mass_prop.name == "demo_property_mass"
     assert mass_prop.category == "Mass"
     assert mass_prop.unit == "kg"
 
-    # Test that get_property is NOT available on product nodes
     with pytest.raises(AttributeError, match="get_property.*not available on product nodes"):
         _ = prod.get_property("demo_property_mass")
 
 
 def test_get_property_on_product_node_raises_error() -> None:
-    """Test that get_property is not available on product nodes and raises AttributeError."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -845,11 +769,9 @@ def test_get_property_on_product_node_raises_error() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # get_property should not be available on product nodes
     with pytest.raises(AttributeError, match="get_property.*not available on product nodes"):
         _ = prod.get_property("demo_property_mass")
 
-    # Users should access items in baseline first, then get properties from items
     # For product nodes, accessing items automatically routes through baseline
     item = prod["gadget_a"]
     mass_prop = item.get_property("demo_property_mass")
@@ -861,8 +783,6 @@ def test_get_property_on_product_node_raises_error() -> None:
 
 
 def test_get_property_on_item_node() -> None:
-    """Test getting a property by readableId from an item node (searches recursively)."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -871,11 +791,9 @@ def test_get_property_on_item_node() -> None:
     prod = ws["Widget Pro"]
     item = prod["gadget_a"]
 
-    # Get property from item node (should search in item and sub-items)
     # In our mock, demo_property_mass is in child item i2
     mass_prop = item.get_property("demo_property_mass")
 
-    # Verify it returns a property wrapper with correct value
     assert mass_prop is not None
     assert mass_prop.value == 10.5
     assert mass_prop.name == "demo_property_mass"
@@ -890,15 +808,12 @@ def test_get_property_on_item_node() -> None:
     with pytest.warns(DeprecationWarning, match="future version"):
         assert item.get_property(key="demo_property_mass", readable_id="other").value == 10.5
 
-    # Test error for non-existent property
     with pytest.raises(RuntimeError, match="not found in item tree") as missing:
         _ = item.get_property("nonexistent_property")
     assert type(missing.value) is RuntimeError
 
 
 class _FailingPropertiesTransport(_MockTransport):
-    """Answers the properties query for ``failing_items`` with ``failure``."""
-
     def __init__(self, failure: httpx.Response, failing_items: set[str]) -> None:
         super().__init__()
         self._failure = failure
@@ -928,7 +843,6 @@ _SCHEMA_ERROR = httpx.Response(
 def test_draft_get_property_surfaces_the_api_error_instead_of_not_found(
     failing_items: set[str],
 ) -> None:
-    """A failing properties query used to be reported as "not found in item tree"."""
 
     from poelis_sdk.exceptions import ClientError
 
@@ -943,8 +857,6 @@ def test_draft_get_property_surfaces_the_api_error_instead_of_not_found(
 
 
 def test_draft_get_property_raises_unauthorized_from_the_searched_item() -> None:
-    """A 401 on the item's own read is raised as UnauthorizedError, not skipped or wrapped."""
-
     from poelis_sdk.exceptions import PropertyLookupError, UnauthorizedError
 
     t = _FailingPropertiesTransport(
@@ -960,8 +872,6 @@ def test_draft_get_property_raises_unauthorized_from_the_searched_item() -> None
 
 
 def test_get_property_on_item_node_with_version() -> None:
-    """Test getting a property by readableId from an item node in a versioned context."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -970,27 +880,21 @@ def test_get_property_on_item_node_with_version() -> None:
     prod = ws["Widget Pro"]
     v1 = prod.v1
 
-    # Load items for v1
     v1._load_children()
     item = v1._children_cache.get("gadget_a") or v1._children_cache.get("Gadget_A")
     if not item:
-        # Try to get by name
         for child in v1._children_cache.values():
             if child._name == "gadget_a":
                 item = child
                 break
 
-    # Get property from versioned item node (should search recursively in sub-items)
     mass_prop = item.get_property("demo_property_mass")
 
-    # Verify it returns a property wrapper
     assert mass_prop is not None
     assert mass_prop.value == 10.5
 
 
 def test_get_property_on_draft_version_raises_error() -> None:
-    """Test that get_property is not available on draft version nodes."""
-
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
 
@@ -998,19 +902,14 @@ def test_get_property_on_draft_version_raises_error() -> None:
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access draft version
     draft = prod.draft
 
-    # get_property should not be available on version nodes (including draft)
     with pytest.raises(AttributeError, match="get_property.*not available on version nodes"):
         _ = draft.get_property("demo_property_mass")
 
-    # Users should access items in draft first, then get properties from items
-    # Load children for draft and get item from cache
     draft._load_children()
     item = draft._children_cache.get("gadget_a") or draft._children_cache.get("Gadget_A")
     if not item:
-        # Try to get by name
         for child in draft._children_cache.values():
             if child._name == "Gadget A" or child._name == "gadget_a":
                 item = child
@@ -1018,32 +917,16 @@ def test_get_property_on_draft_version_raises_error() -> None:
     assert item is not None, "Item not found in draft"
     mass_prop = item.get_property("demo_property_mass")
 
-    # Verify it returns a property wrapper
     assert mass_prop is not None
     assert mass_prop.value == 10.5
 
 
 def test_baseline_and_version_in_dir() -> None:
-    """Test that baseline and version appear in __dir__ for product nodes."""
-
     t = _MockTransport()
     _client_with_graphql_mock(t)
 
 
 def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) -> None:
-    """Ensure get_property() integrates with PropertyChangeTracker (ID + path).
-
-    This simulates the notebook usage pattern:
-
-        prod = ws.demo_product
-        item = prod.baseline.demo_item
-        mass = item.get_property("demo_property_mass")
-        print(mass.value)
-
-    and verifies that:
-    - A baseline is recorded keyed by property_id.
-    - An accessed_properties entry is created with a property_path pointing to that ID.
-    """
     from poelis_sdk.change_tracker import PropertyChangeTracker
 
     baseline_file = str(tmp_path / "baseline.json")
@@ -1056,7 +939,6 @@ def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) ->
         log_file=str(tmp_path / "changes.log"),
     )
 
-    # Sanity: change tracker is enabled and uses the expected baseline file.
     tracker: PropertyChangeTracker = c._change_tracker  # type: ignore[attr-defined]
     assert tracker.is_enabled() is True
     assert tracker._baseline_file == baseline_file
@@ -1065,25 +947,20 @@ def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) ->
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Access property via get_property at item level (within baseline) and read its value.
     # For product nodes, accessing items automatically routes through baseline
     item = prod["gadget_a"]
     mass_prop = item.get_property("demo_property_mass")
     value = mass_prop.value
     assert value == 10.5
 
-    # After the first access, a baseline should exist keyed by the property ID,
-    # and accessed_properties should contain a path mapped back to that ID.
     baselines = tracker._baselines
     accessed_props = tracker._accessed_properties
 
-    # There should be exactly one baseline entry.
     assert len(baselines) == 1
     property_id = next(iter(baselines.keys()))
     baseline_entry = baselines[property_id]
     assert baseline_entry["value"] == 10.5
 
-    # There should be at least one accessed_properties entry that references this ID.
     assert accessed_props
     assert any(info.get("property_id") == property_id for info in accessed_props.values())
 
@@ -1091,17 +968,13 @@ def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) ->
     ws = b["uh2"]
     prod = ws["Widget Pro"]
 
-    # Check that baseline and version are in dir()
     dir_items = dir(prod)
     assert "baseline" in dir_items
-    # Product nodes expose version shortcuts as v1/v2/...
     assert "v1" in dir_items
     assert "draft" in dir_items
 
 
 class _SharedKeyTransport(_MockTransport):
-    """Item i1 holds two properties keyed ``test2``, two child items keyed ``bolt`` and one keyed ``bolt_1``."""
-
     extra_root_items: tuple = ()
 
     def handle_request(self, request: httpx.Request) -> httpx.Response:  # type: ignore[override]

@@ -1,5 +1,3 @@
-"""Child-loading logic for Browser `_Node` (internal)."""
-
 from __future__ import annotations
 
 import time
@@ -39,7 +37,6 @@ def _append_item_children(parent: "_Node", item_rows: list, *, version_number: O
 
 
 def load_children(node: "_Node") -> None:
-    """Populate `_children_cache` for the given node (behavior preserved)."""
     if node._level == "root":
         rows = node._client.workspaces.list(limit=200, offset=0)
         for w in rows:

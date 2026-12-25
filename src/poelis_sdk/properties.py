@@ -7,7 +7,6 @@ from typing import Any, Dict, Optional
 from ._transport import Transport
 from ._api_errors import raise_for_errors
 
-"""Properties resource client for updating property values."""
 
 _READABLE_ID_DEPRECATED = (
     "readable_id is deprecated and will be removed in a future version. Use key instead."
@@ -65,7 +64,6 @@ query SdkPropertyPositions($itemId: ID!) {
 
 
 def _resolved_key(key: Optional[str], readable_id: Optional[str]) -> Optional[str]:
-    """Return the key to send. `readable_id` still works and warns."""
     if readable_id is not None:
         warnings.warn(_READABLE_ID_DEPRECATED, DeprecationWarning, stacklevel=3)
     if key is not None:
@@ -77,11 +75,6 @@ class PropertiesClient:
     """Client for updating property values."""
 
     def __init__(self, transport: Transport) -> None:
-        """Initialize with shared transport.
-
-        Args:
-            transport: Shared transport used by the SDK.
-        """
         self._t = transport
 
     def update_numeric_property(
@@ -124,7 +117,6 @@ class PropertiesClient:
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
-        # Build mutation - include changedVia only if provided
         if changed_via is not None:
             mutation = (
                 "mutation SdkUpdateNumericProperty($id: ID!, $itemId: ID, $name: String, $readableId: String, "
@@ -216,8 +208,6 @@ class PropertiesClient:
         resp.raise_for_status()
         payload = resp.json()
 
-        # CRITICAL: Check for errors FIRST - backend must enforce permissions
-        # If a VIEWER user can write, the backend is not properly enforcing permissions
         raise_for_errors(payload, write=True)
 
         property_data = payload.get("data", {}).get("updateNumericProperty")
@@ -262,7 +252,6 @@ class PropertiesClient:
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
-        # Build mutation - include changedVia only if provided
         if changed_via is not None:
             mutation = (
                 "mutation SdkUpdateTextProperty($id: ID!, $itemId: ID, $name: String, $readableId: String, "
@@ -340,8 +329,6 @@ class PropertiesClient:
         resp.raise_for_status()
         payload = resp.json()
 
-        # CRITICAL: Check for errors FIRST - backend must enforce permissions
-        # If a VIEWER user can write, the backend is not properly enforcing permissions
         raise_for_errors(payload, write=True)
 
         property_data = payload.get("data", {}).get("updateTextProperty")
@@ -521,7 +508,6 @@ class PropertiesClient:
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
-        # Build mutation - include changedVia only if provided
         if changed_via is not None:
             mutation = (
                 "mutation SdkUpdateDateProperty($id: ID!, $itemId: ID, $name: String, $readableId: String, "
@@ -597,8 +583,6 @@ class PropertiesClient:
         resp.raise_for_status()
         payload = resp.json()
 
-        # CRITICAL: Check for errors FIRST - backend must enforce permissions
-        # If a VIEWER user can write, the backend is not properly enforcing permissions
         raise_for_errors(payload, write=True)
 
         property_data = payload.get("data", {}).get("updateDateProperty")
@@ -644,7 +628,6 @@ class PropertiesClient:
             InvalidInputError: If the API rejects the value.
             ClientError: For other rejected requests.
         """
-        # Build mutation - include changedVia only if provided
         if changed_via is not None:
             mutation = (
                 "mutation SdkUpdateStatusProperty($id: ID!, $itemId: ID, $name: String, $readableId: String, "
@@ -722,8 +705,6 @@ class PropertiesClient:
         resp.raise_for_status()
         payload = resp.json()
 
-        # CRITICAL: Check for errors FIRST - backend must enforce permissions
-        # If a VIEWER user can write, the backend is not properly enforcing permissions
         raise_for_errors(payload, write=True)
 
         property_data = payload.get("data", {}).get("updateStatusProperty")
@@ -852,10 +833,7 @@ class PropertiesClient:
 
     @staticmethod
     def _convert_numeric_value(value: Any) -> str:
-        """Convert a numeric value to JSON string format for GraphQL.
-
-        NumericProperty: scalar or 1D array. MatrixProperty: 2D array.
-        """
+        """NumericProperty: scalar or 1D array. MatrixProperty: 2D array."""
         if isinstance(value, (list, tuple)):
             if len(value) == 0:
                 value = []
@@ -867,28 +845,15 @@ class PropertiesClient:
 
     @staticmethod
     def _validate_date_format(value: str) -> str:
-        """Validate and return date string in ISO 8601 format.
-
-        Args:
-            value: Date string to validate.
-
-        Returns:
-            str: Validated date string.
-
-        Raises:
-            ValueError: If date format is invalid.
-        """
         if not isinstance(value, str):
             raise ValueError("Date value must be a string in ISO 8601 format: YYYY-MM-DD")
 
-        # Basic validation: YYYY-MM-DD format
         parts = value.split("-")
         if len(parts) != 3:
             raise ValueError("Date must be in ISO 8601 format: YYYY-MM-DD")
 
         try:
             _, month, day = int(parts[0]), int(parts[1]), int(parts[2])
-            # Basic range checks
             if not (1 <= month <= 12) or not (1 <= day <= 31):
                 raise ValueError("Date must be in ISO 8601 format: YYYY-MM-DD")
             # More thorough validation would require datetime, but backend will validate
@@ -898,17 +863,6 @@ class PropertiesClient:
 
     @staticmethod
     def _validate_status_value(value: str) -> str:
-        """Validate status enum value.
-
-        Args:
-            value: Status value to validate.
-
-        Returns:
-            str: Validated status value.
-
-        Raises:
-            ValueError: If status value is invalid.
-        """
         valid_statuses = {"DRAFT", "UNDER_REVIEW", "DONE"}
         if value not in valid_statuses:
             raise ValueError(f"Status must be one of: DRAFT, UNDER_REVIEW, DONE. Got: {value}")
