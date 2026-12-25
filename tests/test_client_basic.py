@@ -28,8 +28,6 @@ def test_client_default_base_url() -> None:
 
 
 def test_client_api_key_headers(monkeypatch: "MonkeyPatch") -> None:
-    import httpx
-
     from poelis_sdk.client import Transport as _T
 
     class _Tpt(httpx.BaseTransport):

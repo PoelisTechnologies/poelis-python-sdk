@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-from typing import TYPE_CHECKING
-
 from poelis_sdk.browser import _PropWrapper
 from poelis_sdk.models import (
     DateProperty,
@@ -12,13 +10,6 @@ from poelis_sdk.models import (
     StatusProperty,
     TextProperty,
 )
-
-if TYPE_CHECKING:
-    from _pytest.capture import CaptureFixture  # noqa: F401
-    from _pytest.fixtures import FixtureRequest  # noqa: F401
-    from _pytest.logging import LogCaptureFixture  # noqa: F401
-    from _pytest.monkeypatch import MonkeyPatch  # noqa: F401
-    from pytest_mock.plugin import MockerFixture  # noqa: F401
 
 
 class TestTypedPropertyModels:
@@ -219,13 +210,15 @@ class TestPropWrapper:
             "name": "Weight",
             "value": "42.5",
             "parsedValue": 42.5,
-            "category": "Physical"
+            "category": "Physical",
+            "displayUnit": "kg"
         }
         
         wrapper = _PropWrapper(prop_data)
         assert wrapper.value == 42.5
         assert isinstance(wrapper.value, float)
         assert wrapper.category == "Physical"
+        assert wrapper.unit == "kg"
 
     def test_prop_wrapper_without_parsed_value_fallback(self) -> None:
         prop_data = {
@@ -280,21 +273,6 @@ class TestPropWrapper:
         assert wrapper.value == 123.45
         assert isinstance(wrapper.value, float)
         assert wrapper.category == "Search"
-
-    def test_prop_wrapper_with_unit(self) -> None:
-        prop_data = {
-            "id": "prop5",
-            "name": "Weight",
-            "value": "42.5",
-            "parsedValue": 42.5,
-            "category": "Physical",
-            "displayUnit": "kg"
-        }
-        
-        wrapper = _PropWrapper(prop_data)
-        assert wrapper.value == 42.5
-        assert wrapper.category == "Physical"
-        assert wrapper.unit == "kg"
 
     def test_prop_wrapper_without_unit(self) -> None:
         prop_data = {

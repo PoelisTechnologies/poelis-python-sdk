@@ -3,16 +3,13 @@ from __future__ import annotations
 import json
 import time
 import warnings
-from typing import TYPE_CHECKING, Any, Dict
+from typing import Any, Dict
 
 import pytest
 
 import httpx
 
 from poelis_sdk import PoelisClient
-
-if TYPE_CHECKING:
-    pass
 
 
 class _MockTransport(httpx.BaseTransport):
@@ -84,27 +81,6 @@ class _MockTransport(httpx.BaseTransport):
                         ]
                     }
                 }
-                return httpx.Response(200, json=data)
-
-            if "parentItemId" in query:
-                if vars.get("parent") == "i1":
-                    data = {
-                        "data": {
-                            "items": [
-                                {
-                                    "id": "i2",
-                                    "name": "Child Item",
-                                    "code": "CI",
-                                    "description": "",
-                                    "productId": "p1",
-                                    "parentId": "i1",
-                                    "position": 1,
-                                },
-                            ]
-                        }
-                    }
-                else:
-                    data = {"data": {"items": []}}
                 return httpx.Response(200, json=data)
 
             # With change detection enabled the SDK may query `sdkProperties(...)`.
@@ -276,44 +252,6 @@ class _MockTransport(httpx.BaseTransport):
                                 "deleted": False,
                             },
                         ],
-                        "items": [
-                            {
-                                "id": "i1",
-                                "name": "Gadget A",
-                                "readableId": "gadget_a",
-                                "productId": "p1",
-                                "parentId": None,
-                                "position": 1,
-                                "deleted": False,
-                            },
-                            {
-                                "id": "i_deleted",
-                                "name": "Deleted Item",
-                                "readableId": "deleted_item",
-                                "productId": "p1",
-                                "parentId": None,
-                                "position": 99,
-                                "deleted": True,
-                            },
-                            {
-                                "id": "i3",
-                                "name": "Deleted Child",
-                                "readableId": "deleted_child",
-                                "productId": "p1",
-                                "parentId": "i1",
-                                "position": 0,
-                                "deleted": True,
-                            },
-                            {
-                                "id": "i2",
-                                "name": "Child Item",
-                                "readableId": "child_item",
-                                "productId": "p1",
-                                "parentId": "i1",
-                                "position": 1,
-                                "deleted": False,
-                            },
-                        ],
                     }
                 }
                 return httpx.Response(200, json=data)
@@ -357,9 +295,6 @@ def test_browser_traversal_and_properties() -> None:
     assert item_names and "gadget_a" in item_names
     item = prod["gadget_a"]
 
-    item_prop_names = item.list_properties().names
-    assert "Color" in item_prop_names and "Weight" in item_prop_names
-
     prop_names = item.list_properties().names
     assert "Color" in prop_names and "Weight" in prop_names
     assert item.props["Color"].value == "Red"
@@ -375,30 +310,10 @@ def test_names_filtering() -> None:
     prod = ws["Widget Pro"]
     item = prod["gadget_a"]
 
-    all_workspace_names = ws.list_products().names
-    assert "Widget Pro" in all_workspace_names
-
-    products_only = ws.list_products().names
-    assert products_only == all_workspace_names
-    assert "Widget Pro" in products_only
-
-    all_product_names = prod.list_items().names
-    assert "gadget_a" in all_product_names
-
-    items_only = prod.list_items().names
-    assert items_only == all_product_names
-    assert "gadget_a" in items_only
-
-    item_all_names = item.list_properties().names
-    assert "Color" in item_all_names and "Weight" in item_all_names
-
-    item_child_items = item.list_items().names
-    assert isinstance(item_child_items, list)
-
-    item_props_only = item.list_properties().names
-    assert "Color" in item_props_only
-    assert "Weight" in item_props_only
-    assert len(item_props_only) == 2  # Color, Weight (demo_property_mass is in child item)
+    assert "Widget Pro" in ws.list_products().names
+    assert "gadget_a" in prod.list_items().names
+    assert isinstance(item.list_items().names, list)
+    assert sorted(item.list_properties().names) == ["Color", "Weight"]
 
     with pytest.raises(AttributeError):
         _ = ws.list_items()
@@ -425,7 +340,7 @@ def test_names_filtering_with_child_items() -> None:
     assert "Color" in all_prop_names and "Weight" in all_prop_names
 
     child_items = item.list_items().names
-    assert "Child Item" in child_items or len(child_items) >= 0
+    assert "child_item" in child_items
     assert "Deleted Child" not in child_items
 
     props_only = item.list_properties().names
@@ -741,24 +656,13 @@ def test_get_property_on_version_raises_error() -> None:
     with pytest.raises(AttributeError, match="get_property.*not available on version nodes"):
         _ = v1.get_property("demo_property_mass")
 
-    v1._load_children()
-    item = v1._children_cache.get("gadget_a") or v1._children_cache.get("Gadget_A")
-    if not item:
-        for child in v1._children_cache.values():
-            if child._name == "Gadget A" or child._name == "gadget_a":
-                item = child
-                break
-    assert item is not None, "Item not found in version"
-    mass_prop = item.get_property("demo_property_mass")
+    mass_prop = v1["gadget_a"].get_property("demo_property_mass")
 
     assert mass_prop is not None
     assert mass_prop.value == 10.5
     assert mass_prop.name == "demo_property_mass"
     assert mass_prop.category == "Mass"
     assert mass_prop.unit == "kg"
-
-    with pytest.raises(AttributeError, match="get_property.*not available on product nodes"):
-        _ = prod.get_property("demo_property_mass")
 
 
 def test_get_property_on_product_node_raises_error() -> None:
@@ -871,29 +775,6 @@ def test_draft_get_property_raises_unauthorized_from_the_searched_item() -> None
     assert not isinstance(caught.value, PropertyLookupError)
 
 
-def test_get_property_on_item_node_with_version() -> None:
-    t = _MockTransport()
-    c = _client_with_graphql_mock(t)
-
-    b = c.browser
-    ws = b["uh2"]
-    prod = ws["Widget Pro"]
-    v1 = prod.v1
-
-    v1._load_children()
-    item = v1._children_cache.get("gadget_a") or v1._children_cache.get("Gadget_A")
-    if not item:
-        for child in v1._children_cache.values():
-            if child._name == "gadget_a":
-                item = child
-                break
-
-    mass_prop = item.get_property("demo_property_mass")
-
-    assert mass_prop is not None
-    assert mass_prop.value == 10.5
-
-
 def test_get_property_on_draft_version_raises_error() -> None:
     t = _MockTransport()
     c = _client_with_graphql_mock(t)
@@ -907,15 +788,7 @@ def test_get_property_on_draft_version_raises_error() -> None:
     with pytest.raises(AttributeError, match="get_property.*not available on version nodes"):
         _ = draft.get_property("demo_property_mass")
 
-    draft._load_children()
-    item = draft._children_cache.get("gadget_a") or draft._children_cache.get("Gadget_A")
-    if not item:
-        for child in draft._children_cache.values():
-            if child._name == "Gadget A" or child._name == "gadget_a":
-                item = child
-                break
-    assert item is not None, "Item not found in draft"
-    mass_prop = item.get_property("demo_property_mass")
+    mass_prop = draft["Gadget A"].get_property("demo_property_mass")
 
     assert mass_prop is not None
     assert mass_prop.value == 10.5
@@ -923,7 +796,12 @@ def test_get_property_on_draft_version_raises_error() -> None:
 
 def test_baseline_and_version_in_dir() -> None:
     t = _MockTransport()
-    _client_with_graphql_mock(t)
+    c = _client_with_graphql_mock(t)
+
+    dir_items = dir(c.browser["uh2"]["Widget Pro"])
+    assert "baseline" in dir_items
+    assert "v1" in dir_items
+    assert "draft" in dir_items
 
 
 def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) -> None:
@@ -963,15 +841,6 @@ def test_change_tracking_with_get_property_records_id_and_path(tmp_path: Any) ->
 
     assert accessed_props
     assert any(info.get("property_id") == property_id for info in accessed_props.values())
-
-    b = c.browser
-    ws = b["uh2"]
-    prod = ws["Widget Pro"]
-
-    dir_items = dir(prod)
-    assert "baseline" in dir_items
-    assert "v1" in dir_items
-    assert "draft" in dir_items
 
 
 class _SharedKeyTransport(_MockTransport):

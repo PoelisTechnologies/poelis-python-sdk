@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import warnings
-from typing import TYPE_CHECKING, Any
+from typing import Any
 
 
 from poelis_sdk import PoelisClient
@@ -10,9 +10,6 @@ from poelis_sdk.change_tracker import (
     PropertyChangeTracker,
     PropertyValueChangedWarning,
 )
-
-if TYPE_CHECKING:
-    pass
 
 
 def test_change_tracker_baseline_recording() -> None:

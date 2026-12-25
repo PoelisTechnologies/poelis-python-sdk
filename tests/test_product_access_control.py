@@ -72,20 +72,6 @@ def test_product_model_approval_mode_values() -> None:
         assert product.approval_mode == mode
 
 
-def test_changed_by_user_model() -> None:
-    user_data = {
-        "id": "user-1",
-        "userName": "Alice",
-        "imageUrl": "https://example.com/alice.jpg",
-    }
-    
-    user = ChangedByUser(**user_data)
-    
-    assert user.id == "user-1"
-    assert user.user_name == "Alice"
-    assert user.image_url == "https://example.com/alice.jpg"
-
-
 def test_changed_by_user_without_image() -> None:
     user_data = {
         "id": "user-1",

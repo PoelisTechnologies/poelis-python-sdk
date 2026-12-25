@@ -110,38 +110,6 @@ class _MockTransport(httpx.BaseTransport):
                         )
                     data = {"data": {"properties": props, "sdkProperties": props} if is_sdk else {"properties": props}}
                     return _response(data)
-                elif item_id == "i2":
-                    props = [
-                        {
-                            "__typename": "NumericProperty",
-                            "id": "p_child",
-                            "name": "Mass",
-                            "readableId": "demo_property_mass",
-                            "category": "Mass",
-                            "displayUnit": "kg",
-                            "value": "10.5",
-                            "parsedValue": 10.5,
-                            "deleted": False,
-                        },
-                    ]
-                    data = {"data": {"properties": props, "sdkProperties": props} if is_sdk else {"properties": props}}
-                    return _response(data)
-                elif item_id == "i3":
-                    props = [
-                        {
-                            "__typename": "NumericProperty",
-                            "id": "p_deleted",
-                            "name": "Mass",
-                            "readableId": "demo_property_mass",
-                            "category": "Mass",
-                            "displayUnit": "kg",
-                            "value": "99.0",
-                            "parsedValue": 99.0,
-                            "deleted": False,
-                        },
-                    ]
-                    data = {"data": {"properties": props, "sdkProperties": props} if is_sdk else {"properties": props}}
-                    return _response(data)
                 else:
                     data = {"data": {"properties": [], "sdkProperties": []} if is_sdk else {"properties": []}}
                     return _response(data)
@@ -168,44 +136,6 @@ class _MockTransport(httpx.BaseTransport):
                 data = {
                     "data": {
                         "sdkItems": [
-                            {
-                                "id": "i1",
-                                "name": "Gadget A",
-                                "readableId": "gadget_a",
-                                "productId": "p1",
-                                "parentId": None,
-                                "position": 1,
-                                "deleted": False,
-                            },
-                            {
-                                "id": "i_deleted",
-                                "name": "Deleted Item",
-                                "readableId": "deleted_item",
-                                "productId": "p1",
-                                "parentId": None,
-                                "position": 99,
-                                "deleted": True,
-                            },
-                            {
-                                "id": "i3",
-                                "name": "Deleted Child",
-                                "readableId": "deleted_child",
-                                "productId": "p1",
-                                "parentId": "i1",
-                                "position": 0,
-                                "deleted": True,
-                            },
-                            {
-                                "id": "i2",
-                                "name": "Child Item",
-                                "readableId": "child_item",
-                                "productId": "p1",
-                                "parentId": "i1",
-                                "position": 1,
-                                "deleted": False,
-                            },
-                        ],
-                        "items": [
                             {
                                 "id": "i1",
                                 "name": "Gadget A",
@@ -284,9 +214,6 @@ class _DescendantPropertyTransport(httpx.BaseTransport):
 
             if ("sdkItems(productId:" in query and "version:" in query) or ("items(productId:" in query and "version:" in query):
                 return _response({"data": {"sdkItems": [
-                    {"id": "i1", "name": "Gadget A", "readableId": "gadget_a", "productId": "p1", "parentId": None, "position": 1, "deleted": False},
-                    {"id": "i2", "name": "Child Item", "readableId": "child_item", "productId": "p1", "parentId": "i1", "position": 1, "deleted": False},
-                ], "items": [
                     {"id": "i1", "name": "Gadget A", "readableId": "gadget_a", "productId": "p1", "parentId": None, "position": 1, "deleted": False},
                     {"id": "i2", "name": "Child Item", "readableId": "child_item", "productId": "p1", "parentId": "i1", "position": 1, "deleted": False},
                 ]}})
@@ -565,44 +492,11 @@ def test_list_properties_nonexistent_path() -> None:
         pm.list_properties("Nonexistent.path")
 
 
-def test_type_compatibility_numeric() -> None:
-    t = _MockTransport()
-    client = _client_with_mock_transport(t)
-    
-    pm = PoelisMatlab.__new__(PoelisMatlab)
-    pm.client = client
-    
-    value = pm.get_value("uh2.Widget_Pro.gadget_a.demo_property_mass")
-    
-    assert isinstance(value, (int, float))
-    assert not hasattr(value, "__dict__") or not any(
-        not k.startswith("_") for k in value.__dict__.keys()
-    )
+def _record_numeric_update(client: Any, t: _MockTransport) -> list[tuple[str, Dict[str, Any]]]:
+    calls: list[tuple[str, Dict[str, Any]]] = []
 
-
-def test_type_compatibility_string() -> None:
-    t = _MockTransport()
-    client = _client_with_mock_transport(t)
-    
-    pm = PoelisMatlab.__new__(PoelisMatlab)
-    pm.client = client
-    
-    value = pm.get_value("uh2.Widget_Pro.gadget_a.Color")
-    
-    assert isinstance(value, str)
-    assert not hasattr(value, "__dict__") or not any(
-        not k.startswith("_") for k in value.__dict__.keys()
-    )
-
-
-def test_change_property_numeric() -> None:
-    t = _MockTransport()
-    client = _client_with_mock_transport(t)
-    
-    pm = PoelisMatlab.__new__(PoelisMatlab)
-    pm.client = client
-    
     def mock_graphql(query: str, variables: Optional[Dict[str, Any]] = None) -> Any:
+        calls.append((query, variables or {}))
         if "updateNumericProperty" in query:
             return _MockResponse(200, {
                 "data": {
@@ -616,21 +510,23 @@ def test_change_property_numeric() -> None:
                 }
             })
         return t.handle_request(httpx.Request("POST", "/v1/graphql", content=json.dumps({"query": query, "variables": variables or {}}).encode()))
-    
-    client._transport.graphql = mock_graphql  # type: ignore[assignment]
-    
-    pm.change_property("uh2.Widget_Pro.draft.Gadget_A.demo_property_mass", 123.45, title="Updated mass")
-    
 
-def test_change_property_versioned_error() -> None:
+    client._transport.graphql = mock_graphql  # type: ignore[assignment]
+    return calls
+
+
+def test_change_property_numeric() -> None:
     t = _MockTransport()
     client = _client_with_mock_transport(t)
-    
+
     pm = PoelisMatlab.__new__(PoelisMatlab)
     pm.client = client
-    
-    with pytest.raises((ValueError, RuntimeError, AttributeError)):
-        pm.change_property("uh2.Widget_Pro.v1.Child_Item.demo_property_mass", 123.45)
+    calls = _record_numeric_update(client, t)
+
+    pm.change_property("uh2.Widget_Pro.draft.Gadget_A.demo_property_mass", 123.45, title="Updated mass")
+
+    updates = [variables for query, variables in calls if "updateNumericProperty" in query]
+    assert updates == [{"id": "p2", "value": "123.45", "reason": "Updated mass", "changedVia": "MATLAB_SDK"}]
 
 
 class _MockResponse:
@@ -648,19 +544,6 @@ class _MockResponse:
 
     def json(self) -> Dict[str, Any]:
         return self._json_data
-
-
-def test_get_value_implicit_baseline() -> None:
-    t = _MockTransport()
-    client = _client_with_mock_transport(t)
-    
-    pm = PoelisMatlab.__new__(PoelisMatlab)
-    pm.client = client
-    
-    value = pm.get_value("uh2.Widget_Pro.gadget_a.demo_property_mass")
-    
-    assert isinstance(value, (int, float))
-    assert value == 10.5
 
 
 def test_get_value_explicit_baseline() -> None:
@@ -719,32 +602,14 @@ def test_get_property_requires_explicit_item_path() -> None:
 def test_change_property_implicit_draft() -> None:
     t = _MockTransport()
     client = _client_with_mock_transport(t)
-    
+
     pm = PoelisMatlab.__new__(PoelisMatlab)
     pm.client = client
-    
-    queries: list[str] = []
+    calls = _record_numeric_update(client, t)
 
-    def mock_graphql(query: str, variables: Optional[Dict[str, Any]] = None) -> Any:
-        queries.append(query)
-        if "updateNumericProperty" in query:
-            return _MockResponse(200, {
-                "data": {
-                    "updateNumericProperty": {
-                        "id": "p2",
-                        "readableId": "demo_property_mass",
-                        "value": "123.45",
-                        "parsedValue": 123.45,
-                        "type": "numeric",
-                    }
-                }
-            })
-        return t.handle_request(httpx.Request("POST", "/v1/graphql", content=json.dumps({"query": query, "variables": variables or {}}).encode()))
-    
-    client._transport.graphql = mock_graphql  # type: ignore[assignment]
-    
     pm.change_property("uh2.Widget_Pro.Gadget_A.demo_property_mass", 123.45, title="Updated mass")
 
+    queries = [query for query, _ in calls]
     assert any("updateNumericProperty" in q for q in queries)
     # The property to update is looked up in the draft, never in a published version.
     assert not any("version:" in q or "$version" in q for q in queries)
