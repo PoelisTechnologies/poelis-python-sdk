@@ -14,7 +14,8 @@ Poelis Python SDK: the library published as `poelis-sdk` on PyPI, plus a MATLAB 
 8. Every GraphQL document is named `query Sdk...` or `mutation Sdk...` and stays valid against the backend schema.
 9. Do not change `version` in `pyproject.toml` unless the task is a release. A merge to `main` with a new version publishes to PyPI.
 10. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
-11. Say what you did not do and what you could not verify.
+11. Never post a comment, a reply or a review on GitHub with a person's login, which is what `gh` uses here. It reads as that person speaking. Only the review bot posts, under its own account.
+12. Say what you did not do and what you could not verify.
 
 ## Checks
 
@@ -27,4 +28,4 @@ CI requires `uv run ruff check .` and `uv run pytest` on Python 3.11 to 3.13.
 ## Pull requests
 
 - The description fills in `.github/pull_request_template.md`. The title is a conventional commit, because it becomes the squash commit. A breaking change to the public API has `!` before the colon.
-- After you open a pull request, watch its review comments. Check each finding against the current code. If it is correct, fix it and push. If it is not, leave the code, reply on that thread with the reason and resolve the thread. A comment that only restates the pull request is not a finding.
+- After you open a pull request, watch its review comments. Check each finding against the current code. If it is correct, fix it and push. If it is not, leave the code, put the reason in the pull request description and resolve the thread. A comment that only restates the pull request is not a finding.
