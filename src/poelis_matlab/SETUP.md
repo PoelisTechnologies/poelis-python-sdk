@@ -50,7 +50,9 @@ pyenv('Version', '/full/path/to/.venv/bin/python');   % on Windows: full path to
 pyenv
 ```
 
-If MATLAB is already using another Python interpreter, restart the Python session first:
+If MATLAB has already loaded another Python interpreter, restart MATLAB and then run `pyenv('Version', ...)` as above.
+
+If `pyenv` shows `ExecutionMode: OutOfProcess`, you can switch without restarting MATLAB:
 
 ```matlab
 terminate(pyenv)
@@ -101,7 +103,7 @@ pip install -U poelis-sdk
 
 ### 3. Restart MATLAB's Python Session
 
-In MATLAB:
+Restart MATLAB. If `pyenv` shows `ExecutionMode: OutOfProcess`, this is enough:
 
 ```matlab
 terminate(pyenv)
@@ -122,6 +124,6 @@ char(py.builtins.getattr(mod, '__version__'))
 ## Troubleshooting
 
 - If MATLAB loads the wrong Python package, check `char(py.builtins.getattr(mod, '__file__'))`.
-- If you change Python environments, run `terminate(pyenv)` before calling `pyenv('Version', ...)` again.
+- If you change Python environments, restart MATLAB before calling `pyenv('Version', ...)` again. With `ExecutionMode: OutOfProcess`, `terminate(pyenv)` is enough.
 - If the toolbox is updated but Python is not, MATLAB may still load an older `poelis-sdk`.
 - If Python is updated but the toolbox is not, users may miss MATLAB wrapper fixes or examples from the newer release.
