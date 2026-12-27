@@ -15,10 +15,10 @@ Poelis Python SDK: the library published as `poelis-sdk` on PyPI, plus a MATLAB 
 9. When a person corrects you, look for the same mistake elsewhere. If it can happen again and a lint rule or a test catches it without false alarms, add that check. Otherwise add nothing.
 10. Every GraphQL document is named `query Sdk...` or `mutation Sdk...` and stays valid against the backend schema.
 11. Change `version` in `pyproject.toml` only for a release. A merge to `main` with a new version publishes to PyPI.
-12. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
+12. No secrets, keys, customer data or internal hostnames in code, tests, commits, tickets or pull requests.
 13. Never comment, reply or review on GitHub with a person's login, which is what `gh` uses here.
 14. Say what you did not do or could not verify.
-15. When you confirm a real problem during a task (app bug, failing test or CI run, broken script, stale doc), not a guess or a matter of style, look for a fix on `main`, an open pull request or a Linear ticket. If there is none, deal with it after your task: a small, safe fix in its own pull request, otherwise one Linear ticket (Bug template, Triage, assigned to the person you work for). Without Linear access, say it in your pull request. A security problem goes only to that person.
+15. When you confirm a real problem during a task (app bug, failing test or CI run, broken script, stale doc), not a guess or a matter of style, look for a fix on `main`, an open pull request or a Linear ticket. If there is none, deal with it after your task: a small, safe fix in its own pull request, otherwise one Linear ticket (Bug template, Triage, assigned to the person you work for). Without Linear access, say it in your pull request. This repository is public, so a security problem always gets a ticket (priority Urgent if it can be exploited) and is described only there until the fix is released. Without Linear access, tell only that person.
 
 ## Checks
 
