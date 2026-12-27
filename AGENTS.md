@@ -18,6 +18,7 @@ Poelis Python SDK: the library published as `poelis-sdk` on PyPI, plus a MATLAB 
 12. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
 13. Never comment, reply or review on GitHub with a person's login, which is what `gh` uses here.
 14. Say what you did not do or could not verify.
+15. When a broken script, a stale doc or a flaky test cost you real time, deal with it after your task: a small, safe fix in its own pull request, otherwise one Linear ticket unless one exists (Bug template, Triage, assigned to the person you work for). Without Linear access, say it in your pull request. A security problem goes only to that person.
 
 ## Checks
 
