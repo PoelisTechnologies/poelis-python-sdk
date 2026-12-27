@@ -9,10 +9,8 @@
 ## Proof
 
 <!--
-Show that it works. Paste text as text, not as a picture of a terminal. No secrets, no customer data.
-- A short script that installs the built package and calls the changed function against a running backend, with its output.
-- Bug fix: also the new test failing on the old code and passing on the new.
-- Nothing a user or caller can see (refactor, tests, rules, CI, dependencies): the test, build or workflow run that covers it, and one line saying behaviour is unchanged.
+The call to the changed function against a running backend and its output, as text, before and after for a fix. No steps to reproduce. This repository is public: no secrets, no customer data, no screenshots of the app.
+- Nothing a user or caller can see (refactor, tests, rules, CI, dependencies): one line that says so, with the run that covers it.
 -->
 
 ## Could also be affected
