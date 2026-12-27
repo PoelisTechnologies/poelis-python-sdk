@@ -10,14 +10,14 @@ Poelis Python SDK: the library published as `poelis-sdk` on PyPI, plus a MATLAB 
 4. Add no file, setting or dependency that the task does not need. A new runtime dependency reaches every user of the package.
 5. Match the surrounding code. Add no fallback, try block, cast or check that the file does not already use.
 6. The public API is a contract. Do not rename or remove a public name, argument or model field unless the task says so.
-7. Types say which values are allowed. Comments and docstrings say only why, and never name a ticket.
+7. Types say which values are allowed. Comment only what someone changing the code would break without noticing. Public docstrings are user docs.
 8. A behavior change comes with a test that fails without it. Never weaken, skip or delete a test to get a green run.
 9. When a person corrects you, look for the same mistake elsewhere. If it can happen again and a lint rule or a test catches it without false alarms, add that check. Otherwise add nothing.
 10. Every GraphQL document is named `query Sdk...` or `mutation Sdk...` and stays valid against the backend schema.
-11. Do not change `version` in `pyproject.toml` unless the task is a release. A merge to `main` with a new version publishes to PyPI.
+11. Change `version` in `pyproject.toml` only for a release. A merge to `main` with a new version publishes to PyPI.
 12. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
 13. Never comment, reply or review on GitHub with a person's login, which is what `gh` uses here.
-14. Say what you did not do and what you could not verify.
+14. Say what you did not do or could not verify.
 
 ## Checks
 
