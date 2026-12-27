@@ -103,11 +103,9 @@ pip install -U poelis-sdk
 
 ### 3. Restart MATLAB's Python Session
 
-Restart MATLAB. If `pyenv` shows `ExecutionMode: OutOfProcess`, this is enough:
+Close MATLAB and open it again.
 
-```matlab
-terminate(pyenv)
-```
+Only if `pyenv` shows `ExecutionMode: OutOfProcess`, you can run `terminate(pyenv)` instead. With the default `InProcess` mode that command fails and the old version stays loaded.
 
 If the Python path did not change, MATLAB will usually pick up the same interpreter again on the next Python call. If the Python environment changed, run `pyenv('Version', ...)` again.
 
