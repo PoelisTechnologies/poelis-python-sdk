@@ -4,18 +4,20 @@ Poelis Python SDK: the library published as `poelis-sdk` on PyPI, plus a MATLAB 
 
 ## Rules
 
-1. Make the smallest change that does the job, in the client module that already owns the behavior.
-2. Search before you write. Reuse the helper, model or query that exists.
-3. Add no file, setting or dependency that the task does not need. A new runtime dependency reaches every user of the package.
-4. Match the surrounding code. Add no fallback, try block, cast or check that the file does not already use.
-5. The public API is a contract. Do not rename or remove a public name, argument or model field unless the task says so.
-6. Types say which values are allowed. Comments and docstrings say only why, and never name a ticket.
-7. A behavior change comes with a test that fails without it. Never weaken, skip or delete a test to get a green run.
-8. Every GraphQL document is named `query Sdk...` or `mutation Sdk...` and stays valid against the backend schema.
-9. Do not change `version` in `pyproject.toml` unless the task is a release. A merge to `main` with a new version publishes to PyPI.
-10. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
-11. Never comment, reply or review on GitHub with a person's login, which is what `gh` uses here.
-12. Say what you did not do and what you could not verify.
+1. If the goal is still unclear after a look at the code and the guides, build on an assumption and put it at the top of the pull request. When the answer decides what gets built, or touches data or permissions, ask one question with your recommendation and wait.
+2. Make the smallest change that does the job, in the client module that already owns the behavior.
+3. Search before you write. Reuse the helper, model or query that exists.
+4. Add no file, setting or dependency that the task does not need. A new runtime dependency reaches every user of the package.
+5. Match the surrounding code. Add no fallback, try block, cast or check that the file does not already use.
+6. The public API is a contract. Do not rename or remove a public name, argument or model field unless the task says so.
+7. Types say which values are allowed. Comments and docstrings say only why, and never name a ticket.
+8. A behavior change comes with a test that fails without it. Never weaken, skip or delete a test to get a green run.
+9. When a person corrects you, look for the same mistake elsewhere. If it can happen again and a lint rule or a test catches it without false alarms, add that check. Otherwise add nothing.
+10. Every GraphQL document is named `query Sdk...` or `mutation Sdk...` and stays valid against the backend schema.
+11. Do not change `version` in `pyproject.toml` unless the task is a release. A merge to `main` with a new version publishes to PyPI.
+12. No secrets, keys, customer data or internal hostnames in code, tests, commits or pull requests.
+13. Never comment, reply or review on GitHub with a person's login, which is what `gh` uses here.
+14. Say what you did not do and what you could not verify.
 
 ## Checks
 
@@ -23,7 +25,7 @@ CI requires `uv run ruff check .` and `uv run pytest` on Python 3.11 to 3.13.
 
 - Locally run `uv run ruff check .` and `uv run pytest -q -m "not integration"`.
 - Tests marked `integration` call a live API and skip without `POELIS_API_KEY`.
-- The schema test in `tests/test_graphql_contracts.py` validates every query and mutation against `schema.graphql` of `poelis-be-py`. It skips unless `poelis-be-py` is checked out next to this repository, so it does not run in this repository's CI. Run it after changing a query or mutation. The backend's CI runs it when the schema changes.
+- The schema test in `tests/test_graphql_contracts.py` validates every query and mutation against `schema.graphql` of `poelis-be-py`. Run it after changing a query or mutation, with `poelis-be-py` checked out next to this repository. Without that checkout it skips, as in this repository's CI.
 
 ## Pull requests
 
