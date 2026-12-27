@@ -41,7 +41,9 @@ pyenv('Version', '/full/path/to/.venv/bin/python');
 pyenv
 ```
 
-If MATLAB was already using a different Python interpreter, restart the Python session first:
+If MATLAB has already loaded another Python interpreter, restart MATLAB and then run `pyenv('Version', ...)` as above.
+
+If `pyenv` shows `ExecutionMode: OutOfProcess`, you can switch without restarting MATLAB:
 
 ```matlab
 terminate(pyenv)
@@ -101,7 +103,7 @@ Publish CI then:
 Tell users to:
 - download/install the new `.mltbx` from the GitHub Release
 - run `pip install -U poelis-sdk`
-- restart MATLAB Python with `terminate(pyenv)` if needed
+- restart MATLAB, or run `terminate(pyenv)` if Python runs out of process
 - verify with `poelis_sdk.checkInstallation()`
 
 Local packaging (optional):
