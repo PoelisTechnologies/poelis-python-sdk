@@ -32,13 +32,11 @@ concurrency:
 
 jobs:
   sync:
-    # Dependabot events get a read-only token. Comment-only reviews matter only when they come from the
-    # AI review, which carries the risk score.
+    # Comment-only reviews matter only when they come from the AI review, which carries the risk score.
     if: >-
-      github.actor != 'dependabot[bot]'
-      && !(github.event_name == 'pull_request_review'
-           && github.event.review.state == 'commented'
-           && !contains(github.event.review.body, 'poelis-pr-review'))
+      !(github.event_name == 'pull_request_review'
+        && github.event.review.state == 'commented'
+        && !contains(github.event.review.body, 'poelis-pr-review'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
