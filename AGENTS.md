@@ -30,5 +30,6 @@ CI requires `uv run ruff check .` and `uv run pytest` on Python 3.11 to 3.13.
 
 ## Pull requests
 
+- Open a pull request as a draft. Mark it ready for review only when its review has run, every finding is handled and the checks are green.
 - The description fills in `.github/pull_request_template.md`. The title is a conventional commit, because it becomes the squash commit. A breaking change to the public API has `!` before the colon.
 - Check each review finding against the current code. If it is correct, fix it. If it is not, put the reason in the pull request description and resolve the thread.
