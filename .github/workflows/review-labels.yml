@@ -5,7 +5,14 @@ name: Review labels
 # - approved: at least one approval, and nobody's latest review asks for changes.
 #   Each reviewer's latest approval, change request or dismissal counts; comments never change these two.
 # - Merge Risk: one of five labels, from the "Risk: N/5" line of the latest AI review summary
-#   (the Cursor automation's comment review that carries the poelis-pr-review marker).
+#   (the comment review that carries the poelis-pr-review marker, from the Cursor automation or the account
+#   that posts Claude's reviews in its place).
+#
+# On pull requests into the working branch it also keeps two things in step with that risk:
+# - Reviewers: GitHub asks the code owners. Risk 1 or 2 without a migration takes that request back, once, so
+#   whoever is asked again by hand stays. Risk 3 to 5 or a migration asks the owners who are missing.
+# - Owner OK (commit status): green at risk 1 or 2 without a migration, else once a code owner other than the
+#   author approved the latest commit.
 #
 # Re-requests and closes listen on pull_request, which GitHub skips while a pull request has merge
 # conflicts. GitHub blocks pull_request_target on a public repository, so a sweep every three hours
@@ -15,14 +22,16 @@ on:
   pull_request_review:
     types: [submitted, dismissed]
   pull_request:
-    types: [review_requested, closed]
+    types: [opened, synchronize, ready_for_review, review_requested, closed]
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
 
 permissions:
+  contents: read
   issues: write
   pull-requests: write
+  statuses: write
 
 concurrency:
   group: review-labels-${{ github.event.pull_request.number || 'sweep' }}
@@ -36,7 +45,7 @@ jobs:
       github.actor != 'dependabot[bot]'
       && !(github.event_name == 'pull_request_review'
            && github.event.review.state == 'commented'
-           && github.event.review.user.login != 'cursor[bot]')
+           && !contains(github.event.review.body, 'poelis-pr-review'))
     runs-on: ubuntu-latest
     env:
       GH_TOKEN: ${{ github.token }}
@@ -76,9 +85,10 @@ jobs:
               return
             fi
 
-            local reviews requested
+            local pull reviews requested
+            pull="$(gh api "repos/$GH_REPO/pulls/$pr")"
             reviews="$(gh api --paginate --slurp "repos/$GH_REPO/pulls/$pr/reviews" | jq 'add // []')"
-            requested="$(gh api "repos/$GH_REPO/pulls/$pr" --jq '[.requested_reviewers[].login]')"
+            requested="$(jq '[.requested_reviewers[].login]' <<<"$pull")"
             state="$(jq -n --argjson reviews "$reviews" --argjson requested "$requested" '{reviews: $reviews, requested: $requested}' | jq -c '
               (.requested) as $requested
               | [.reviews[]
@@ -101,7 +111,7 @@ jobs:
             local risk i
             risk="$(jq -r '
               [ .[]
-                | select(.user.login == "cursor[bot]" and (.body | contains("poelis-pr-review")))
+                | select((.user.login | IN("cursor[bot]", "RaminGe")) and (.body | contains("poelis-pr-review")))
                 | (.body | [match("\\*\\*Risk: ([1-5])/5")] | first) as $m
                 | select($m != null)
                 | {at: .submitted_at, score: ($m.captures[0].string | tonumber)} ]
@@ -113,6 +123,64 @@ jobs:
                 set_label "${risk_labels[$i]}" "$([ $((i + 1)) -eq "$risk" ] && echo true || echo false)"
               done
             fi
+
+            case "$(jq -r 'select(.state == "open").base.ref' <<<"$pull")" in
+              dev | main) sync_owners "$pull" "$reviews" "$risk" ;;
+            esac
+          }
+
+          sync_owners() {
+            local pull="$1" reviews="$2" risk="$3" pr rules files taken_back plan
+            pr="$(jq .number <<<"$pull")"
+            rules="$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/.github/CODEOWNERS?ref=$(jq -r .base.ref <<<"$pull")")"
+            files="$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files?per_page=100" --jq '.[].filename')"
+            taken_back="$(gh api --paginate "repos/$GH_REPO/issues/$pr/events?per_page=100" \
+              --jq '.[] | select(.event == "review_request_removed" and .actor.login == "github-actions[bot]").requested_reviewer.login')"
+            plan="$(jq -n --argjson pull "$pull" --slurpfile reviews <(echo "$reviews") --arg risk "$risk" \
+              --arg rules "$rules" --rawfile files <(echo "$files") --arg taken_back "$taken_back" '
+              def lines: split("\n") | map(select(. != ""));
+              # Covers the pattern forms our CODEOWNERS files use: "*", "/dir/", "/file" and "*name*.ext".
+              def pattern:
+                gsub("\\."; "\\.") | gsub("\\*"; "[^/]*")
+                | (if startswith("/") then "^" + .[1:] else "(^|/)" + . end)
+                | (if endswith("/") then . else . + "(/|$)" end);
+              ($rules | lines | map(select(startswith("#") | not) | [splits("\\s+")]
+                | {pattern: (.[0] | pattern), owners: (.[1:] | map(ltrimstr("@")))})) as $rules
+              | ($files | lines) as $files
+              | $pull.user.login as $author
+              | [$pull.requested_reviewers[].login] as $asked
+              | ([$files[] as $file | last($rules[] | select(.pattern as $p | $file | test($p))) | .owners[]] | unique - [$author]) as $file_owners
+              # An author who is the only owner of these files needs one of the owners of everything.
+              | (if $file_owners == [] then $rules[0].owners - [$author] else $file_owners end) as $owners
+              | ($reviews[0] | map(select(.state != "COMMENTED")) | group_by(.user.login) | map(max_by(.submitted_at))) as $latest
+              | [$latest[] | select(.state == "APPROVED" and .commit_id == $pull.head.sha).user.login | select(IN($owners[]))] as $approved_by
+              | any($files[]; startswith("alembic/versions/")) as $migration
+              | ($migration or $risk == "" or ($risk | tonumber) >= 3) as $needs_owner
+              | {
+                  sha: $pull.head.sha,
+                  take_back: (if $needs_owner then [] else ($asked - ($asked - $owners)) - ($taken_back | lines) end),
+                  ask: (if $needs_owner and ($migration or $risk != "") and ($pull.draft | not) then
+                      $owners - $asked
+                      - [$reviews[0][] | select(.commit_id == $pull.head.sha and (.body | contains("poelis-pr-review") | not)).user.login]
+                      - [$latest[] | select(.state == "CHANGES_REQUESTED").user.login]
+                    else [] end),
+                  state: (if $needs_owner and $approved_by == [] then "pending" else "success" end),
+                  description: (
+                    (if $migration then "Database migration" elif $risk == "" then "No AI risk rating yet" else "Risk \($risk) of 5" end)
+                    + (if $needs_owner | not then ", no approval needed"
+                       elif $approved_by != [] then ", approved by \($approved_by | join(" and "))"
+                       else ", needs approval by \($owners | join(" or "))" end))
+                }
+            ')"
+            echo "#$pr: $(jq -c . <<<"$plan")"
+            if [ "$(jq '.take_back | length' <<<"$plan")" -gt 0 ]; then
+              jq '{reviewers: .take_back}' <<<"$plan" | gh api -X DELETE "repos/$GH_REPO/pulls/$pr/requested_reviewers" --input - >/dev/null
+            fi
+            if [ "$(jq '.ask | length' <<<"$plan")" -gt 0 ]; then
+              jq '{reviewers: .ask}' <<<"$plan" | gh api -X POST "repos/$GH_REPO/pulls/$pr/requested_reviewers" --input - >/dev/null
+            fi
+            jq '{state, description, context: "Owner OK"}' <<<"$plan" |
+              gh api -X POST "repos/$GH_REPO/statuses/$(jq -r .sha <<<"$plan")" --input - >/dev/null
           }
 
           if [ -n "$PR_NUMBER" ]; then
