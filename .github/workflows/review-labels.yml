@@ -124,7 +124,6 @@ jobs:
           sync_owners() {
             local pull="$1" reviews="$2" risk="$3" pr rules files asked_again plan
             pr="$(jq .number <<<"$pull")"
-            # An old feature branch as the base can lack the file. GitHub asks nobody there.
             rules="$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/.github/CODEOWNERS?ref=$(jq -r .base.ref <<<"$pull")")" || return 0
             files="$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files?per_page=100" --jq '.[].filename')"
             # GitHub asks an owner once. A second request comes from a person and stays.
