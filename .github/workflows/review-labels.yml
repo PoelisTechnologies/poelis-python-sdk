@@ -15,7 +15,7 @@ on:
   pull_request_review:
     types: [submitted, dismissed]
   pull_request:
-    types: [opened, synchronize, ready_for_review, review_requested, closed]
+    types: [opened, edited, synchronize, ready_for_review, review_requested, closed]
   schedule:
     - cron: "17 */3 * * *"
   workflow_dispatch:
@@ -116,14 +116,16 @@ jobs:
             fi
 
             case "$(jq -r 'select(.state == "open").base.ref' <<<"$pull")" in
-              dev | main) sync_owners "$pull" "$reviews" "$risk" ;;
+              "") ;;
+              *) sync_owners "$pull" "$reviews" "$risk" ;;
             esac
           }
 
           sync_owners() {
             local pull="$1" reviews="$2" risk="$3" pr rules files asked_again plan
             pr="$(jq .number <<<"$pull")"
-            rules="$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/.github/CODEOWNERS?ref=$(jq -r .base.ref <<<"$pull")")"
+            # An old feature branch as the base can lack the file. GitHub asks nobody there.
+            rules="$(gh api -H "Accept: application/vnd.github.raw" "repos/$GH_REPO/contents/.github/CODEOWNERS?ref=$(jq -r .base.ref <<<"$pull")")" || return 0
             files="$(gh api --paginate "repos/$GH_REPO/pulls/$pr/files?per_page=100" --jq '.[].filename')"
             # GitHub asks an owner once. A second request comes from a person and stays.
             asked_again="$(gh api --paginate "repos/$GH_REPO/issues/$pr/events?per_page=100" \
